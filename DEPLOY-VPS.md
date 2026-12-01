@@ -344,3 +344,26 @@ gunzip -c ~/backups/db/strapi_<date>.sql.gz | mysql -u strapi_hvtdp -p strapi_hv
 rsync -a --delete ~/backups/uploads/<date>/ ~/strapi/public/uploads/
 pm2 start strapi-hvtdp
 ```
+
+## 7. MCP server (AI access, e.g. Claude Code)
+
+Strapi's built-in MCP server (`POST /mcp`) lets an AI client read and edit content with an **admin token**. It is off
+by default; switch it on only while it is needed:
+
+```bash
+echo 'MCP_ENABLED=true' >> ~/strapi/.env      # off again: MCP_ENABLED=false
+pm2 restart strapi-hvtdp --update-env
+```
+
+Without a token `POST https://cms.hvtdpstainz.at/mcp` answers 401 when it is on.
+
+Admin → Settings → **Admin tokens** → a token per client, with a short expiry and only the permissions the task needs
+(e.g. Spieler: read + update). The client only sees tools the token allows. Add it to Claude Code in a terminal (the
+token must not end up in a chat):
+
+```bash
+claude mcp add strapi-mcp --transport http https://cms.hvtdpstainz.at/mcp -H "Authorization: Bearer <TOKEN>"
+```
+
+Afterwards revoke the token in the admin and, if it is no longer needed, turn the server off again. Changes made
+through MCP show up in the audit log with `origin: "mcp"`.
