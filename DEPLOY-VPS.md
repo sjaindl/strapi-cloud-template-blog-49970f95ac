@@ -320,9 +320,27 @@ Further sources the chatbot can use now: `/api/news-items` (with `category`), `/
 
 ## 6. Backups
 
-Add these to the existing backup routine:
+`scripts/backup.sh` backs up the database (`mysqldump`, credentials from `.env`) to `~/backups/db/` and takes a
+snapshot of `public/uploads` to `~/backups/uploads/<date>/`. Unchanged files are hard links to the previous
+snapshot, so a day only costs the new uploads. It keeps 14 days (`KEEP_DAYS`) and leaves other files in
+`~/backups` alone. Needs `rsync` (`apt install rsync`).
+
+Set it up once as the Strapi user (`crontab -e`), nightly at 03:30:
+
+```
+30 3 * * * /home/hvtdp-cms/strapi/scripts/backup.sh >> /home/hvtdp-cms/backups/backup.log 2>&1
+```
+
+Test it with `~/strapi/scripts/backup.sh` and check `~/backups/backup.log` now and then (`ERROR` lines).
+
+The backups are on the same disk as Strapi. Copy one off the server from time to time, e.g. from your own machine:
+`rsync -a <user>@<server>:backups/ ./hvtdp-backups/`.
+
+Restore:
 
 ```bash
-mysqldump strapi_hvtdp | gzip > strapi_hvtdp_$(date +%F).sql.gz
-tar czf strapi_uploads_$(date +%F).tgz -C ~/strapi/public uploads
+pm2 stop strapi-hvtdp
+gunzip -c ~/backups/db/strapi_<date>.sql.gz | mysql -u strapi_hvtdp -p strapi_hvtdp
+rsync -a --delete ~/backups/uploads/<date>/ ~/strapi/public/uploads/
+pm2 start strapi-hvtdp
 ```
