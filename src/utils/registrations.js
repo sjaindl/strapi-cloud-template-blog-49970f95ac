@@ -37,6 +37,15 @@ function formatDate(value) {
 const clubMail = () => process.env.REGISTRATION_MAIL_TO || 'hvtdpstainz@gmx.at';
 const clubCc = () => process.env.REGISTRATION_MAIL_CC || undefined;
 
+const escapeHtml = (text) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * HTML version of a plain-text mail. Without it the nodemailer provider sends the text as HTML too,
+ * and mail clients join all lines into one paragraph.
+ */
+const textToHtml = (text) => `<div style="font-family: sans-serif">${escapeHtml(text).replace(/\n/g, '<br>\n')}</div>`;
+
 /** Sends a mail; without SMTP_HOST it is only logged. Failures are logged, never thrown. */
 async function sendMail(strapi, mail) {
   if (!process.env.SMTP_HOST) {
@@ -44,7 +53,7 @@ async function sendMail(strapi, mail) {
     return;
   }
   try {
-    await strapi.plugin('email').service('email').send(mail);
+    await strapi.plugin('email').service('email').send({ ...mail, html: mail.html ?? textToHtml(mail.text) });
   } catch (error) {
     strapi.log.error(`Mail "${mail.subject}" to ${mail.to} could not be sent: ${error.message}`);
   }
