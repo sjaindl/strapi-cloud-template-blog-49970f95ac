@@ -61,7 +61,7 @@ const datenschutz = () =>
     '## Cookies und lokale Speicherung',
     '- **cookieconsent_status:** speichert deine Cookie-Auswahl (1 Jahr, technisch notwendig).',
     '- **Voting-Cookies** (z. B. goal_of_season_voted): verhindern mehrfaches Abstimmen innerhalb einer Stunde (technisch notwendig).',
-    '- **Lokaler Speicher:** merkt sich, dass du einen Hinweisbalken geschlossen hast.',
+    '- **Lokaler Speicher:** merkt sich, dass du einen Hinweisbalken geschlossen hast und ob du das helle oder dunkle Design gewählt hast (hvtdp-theme).',
     '- **Google Analytics** (_ga, _ga_*): nur nach deiner Zustimmung, siehe unten.',
     'Deine Auswahl kannst du jederzeit über „Cookie-Einstellungen“ am Ende jeder Seite ändern. Cookies kannst du außerdem in deinem Browser löschen.',
     '## Google Analytics',
