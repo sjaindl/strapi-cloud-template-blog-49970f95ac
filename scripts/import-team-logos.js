@@ -8,7 +8,8 @@
  *
  * Team names in standings and matches are free text with varying spellings; the website matches them
  * against `name` and `aliases` (ignoring case, umlauts and punctuation, so "Fuerndoerfler" needs no alias).
- * Safe to re-run: teams are matched by name and updated.
+ * Safe to re-run: teams are matched by name; aliases are added to the ones set in the admin, and an existing
+ * logo is kept (a missing logo file never removes it).
  */
 
 const {
@@ -92,11 +93,14 @@ runMigration(async () => {
   const counter = createCounter();
 
   for (const team of TEAMS) {
+    const existing = await strapi.documents('api::team.team').findFirst({ filters: { name: team.name }, populate: ['logo'] });
     const logo = await media.get(team.logo, `team ${team.name}`, `Logo ${team.name}`, { folder: 'Mannschaften' });
+    // Aliases added in the admin are kept; a logo replaced in the admin is not overwritten.
+    const aliases = [...new Set([...(existing?.aliases ?? '').split('\n').map((alias) => alias.trim()), ...(team.aliases ?? [])])];
     const result = await upsert(
       'api::team.team',
       { name: team.name },
-      { name: team.name, aliases: (team.aliases ?? []).join('\n') || null, logo: logo ? logo.id : null }
+      { name: team.name, aliases: aliases.filter(Boolean).join('\n') || null, logo: existing?.logo?.id ?? logo?.id ?? null }
     );
     counter.add('team', result);
   }
