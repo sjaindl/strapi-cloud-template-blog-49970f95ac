@@ -1269,7 +1269,7 @@ export interface ApiHallenturnierRegistrationHallenturnierRegistration
 export interface ApiHallenturnierHallenturnier extends Struct.SingleTypeSchema {
   collectionName: 'hallenturniers';
   info: {
-    description: 'Das aktuelle Stainzer Hallenturnier (j\u00E4hrlich aktualisieren). Die Anmeldung schlie\u00DFt nach dem Anmeldeschluss automatisch oder wenn "Anmeldung offen" ausgeschaltet wird.';
+    description: 'Das aktuelle Stainzer Hallenturnier (j\u00E4hrlich aktualisieren). Die Anmeldung schlie\u00DFt nach dem Anmeldeschluss automatisch oder wenn "Anmeldung offen" ausgeschaltet wird. Ist ein Video gesetzt, zeigt die Seite das Video (das Bild ist dann das Vorschaubild).';
     displayName: 'Hallenturnier';
     pluralName: 'hallenturniers';
     singularName: 'hallenturnier';
@@ -1313,6 +1313,7 @@ export interface ApiHallenturnierHallenturnier extends Struct.SingleTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    video: Schema.Attribute.Media<'videos'>;
   };
 }
 
@@ -1520,7 +1521,7 @@ export interface ApiPappFanPappFan extends Struct.CollectionTypeSchema {
 export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
   collectionName: 'players';
   info: {
-    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (nur f\u00FCr Torsch\u00FCtzen/Voting).';
+    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein).';
     displayName: 'Spieler';
     pluralName: 'players';
     singularName: 'player';
@@ -1552,6 +1553,7 @@ export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
       Schema.Attribute.DefaultTo<0>;
     image: Schema.Attribute.Media<'images'>;
     lastName: Schema.Attribute.String & Schema.Attribute.Required;
+    leftYear: Schema.Attribute.Integer;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1944,6 +1946,36 @@ export interface ApiTeamPageTeamPage extends Struct.SingleTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     squadAsOf: Schema.Attribute.Date;
     supportingMembersAsOf: Schema.Attribute.Date;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
+  collectionName: 'teams';
+  info: {
+    description: 'Gegner mit Logo. Tabelle und Spiele finden das Logo \u00FCber den Namen oder einen der Alias-Namen (eine Schreibweise pro Zeile; Gro\u00DF-/Kleinschreibung, Umlaute und Satzzeichen spielen keine Rolle).';
+    displayName: 'Mannschaft';
+    pluralName: 'teams';
+    singularName: 'team';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Text;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::team.team'> &
+      Schema.Attribute.Private;
+    logo: Schema.Attribute.Media<'images'>;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    publishedAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2553,6 +2585,7 @@ declare module '@strapi/strapi' {
       'api::standing.standing': ApiStandingStanding;
       'api::story.story': ApiStoryStory;
       'api::team-page.team-page': ApiTeamPageTeamPage;
+      'api::team.team': ApiTeamTeam;
       'api::video.video': ApiVideoVideo;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;

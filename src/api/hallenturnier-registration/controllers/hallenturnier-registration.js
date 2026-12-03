@@ -77,9 +77,7 @@ module.exports = createCoreController(UID, ({ strapi }) => {
           tournament.location ? `Wo: ${tournament.location}` : null,
           tournament.format ? `Spielform: ${tournament.format}` : null,
           '',
-          `Fix angemeldet ist dein Team erst nach Überweisung des Nenngelds${tournament.entryFee ? ` von ${formatFee(tournament.entryFee)}` : ''}${
-            tournament.registrationDeadline ? ` bis spätestens ${formatDate(tournament.registrationDeadline)}` : ''
-          }:`,
+          `Fix angemeldet ist dein Team erst nach Überweisung des Nenngelds${tournament.entryFee ? ` von ${formatFee(tournament.entryFee)}` : ''}:`,
           tournament.bankRecipient ? `Empfänger: ${tournament.bankRecipient}` : null,
           tournament.iban ? `IBAN: ${tournament.iban}` : null,
           `Verwendungszweck: ${reference}`,

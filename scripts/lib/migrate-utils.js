@@ -243,6 +243,53 @@ function createMediaUploader({ images, imagesUrl }) {
   return { get, report, stats };
 }
 
+/** Same normalization as MatchUtil.teamKey on the website: case, umlauts and punctuation are ignored. */
+const teamKey = (team) =>
+  (team || '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Club prefixes that changed over the years ("HFC Mein Lokal Gössnitz" / "STT Mein Lokal Gössnitz"). */
+const TEAM_PREFIX = /^(?:hfc|stt|sk|fc|sv|gsv|spg|fk|hc)\s+/i;
+
+/**
+ * Returns `sameTeam(a, b)` for the free-text team names of standings, matches and legacy games. Names and
+ * aliases of one `team` entry are the same team, two different `team` entries never are; other names match
+ * by teamKey without the club prefix, or if one contains the other ("Stainztal" / "FC Stainztal").
+ */
+async function createTeamMatcher() {
+  const teams = await strapi.documents('api::team.team').findMany({ limit: 1000 });
+  const canonical = new Map();
+  for (const team of teams) {
+    for (const name of [team.name, ...(team.aliases || '').split('\n')]) {
+      if (teamKey(name)) canonical.set(teamKey(name), teamKey(team.name));
+    }
+  }
+  const looseKey = (name) => teamKey((name || '').trim().replace(TEAM_PREFIX, ''));
+
+  return (a, b) => {
+    const [x, y] = [teamKey(a), teamKey(b)];
+    if (!x || !y) return false;
+    if (canonical.has(x) && canonical.has(y)) return canonical.get(x) === canonical.get(y);
+    const [looseX, looseY] = [looseKey(a), looseKey(b)];
+    return looseX === looseY || looseX.includes(looseY) || looseY.includes(looseX);
+  };
+}
+
+/** "René  Di Meo" → "rene di meo": person names ignoring case, accents and extra spaces. */
+const personKey = (name) =>
+  (name || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** Counts created/updated entries per content type and prints them. */
 function createCounter() {
   const counts = {};
@@ -269,4 +316,7 @@ module.exports = {
   toImagesRelativePath,
   createMediaUploader,
   createCounter,
+  teamKey,
+  createTeamMatcher,
+  personKey,
 };

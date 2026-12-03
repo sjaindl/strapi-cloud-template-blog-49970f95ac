@@ -5,7 +5,7 @@
     "singularName": "player",
     "pluralName": "players",
     "displayName": "Spieler",
-    "description": "Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (nur für Torschützen/Voting)."
+    "description": "Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite \"Ehemalige Spieler\", Torschützen, Voting; \"Dabei bis\" = letztes Jahr im Verein)."
   },
   "options": {
     "draftAndPublish": false
@@ -40,6 +40,9 @@
       "required": true
     },
     "memberSinceYear": {
+      "type": "integer"
+    },
+    "leftYear": {
       "type": "integer"
     },
     "games": {

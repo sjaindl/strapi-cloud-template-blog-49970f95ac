@@ -16,7 +16,15 @@
  */
 
 const path = require('path');
-const { createCounter, parseArgs, readSource, runMigration, setPublicPermissions, upsert } = require('./lib/migrate-utils');
+const {
+  createCounter,
+  createTeamMatcher,
+  parseArgs,
+  readSource,
+  runMigration,
+  setPublicPermissions,
+  upsert,
+} = require('./lib/migrate-utils');
 
 const OWN_TEAM = 'HV TDP Stainz';
 
@@ -45,22 +53,6 @@ const SURVEY_LINKS = {
 const toInt = (value) => {
   const number = parseInt(value, 10);
   return Number.isNaN(number) ? null : number;
-};
-
-/**
- * Team names are spelled differently in the two legacy tables ("Gößnitz"/"Gössnitz", extra spaces) and
- * clubs changed their prefix over the years ("HFC Mein Lokal Gössnitz" / "STT Mein Lokal Gössnitz").
- */
-const normalizeTeam = (team) =>
-  (team || '')
-    .toLowerCase()
-    .replace(/ß/g, 'ss')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(?:hfc|stt|sk|fc|sv|gsv|spg|fk|hc) /, '');
-const sameTeam = (a, b) => {
-  const [x, y] = [normalizeTeam(a), normalizeTeam(b)];
-  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
 };
 
 /** "Home : Away", "Home - Away", "Home vs. Away" → [home, away] if the own team plays, else null (an event). */
@@ -114,6 +106,8 @@ runMigration(async () => {
   }
 
   const matches = await strapi.documents('api::match.match').findMany({ limit: 5000, populate: { season: { fields: ['key'] } } });
+  // Team names are spelled differently in the two legacy tables ("Gößnitz"/"Gössnitz", extra spaces).
+  const sameTeam = await createTeamMatcher();
 
   /** Existing match of a legacy game, or null. */
   const findMatch = (game, teams) => {

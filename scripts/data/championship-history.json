@@ -1,0 +1,1813 @@
+[
+  {
+    "key": "2014-2015",
+    "league": "Südweststeirercup",
+    "preface": "FC Rossegg ist mitten in der Saison eingestiegen: die Spiele gegen Rossegg waren daher nur Freundschaftsspiele, Rossegg steht ohne Wertung in der Tabelle.",
+    "standings": [
+      {
+        "place": 1,
+        "team": "HV TDP Stainz",
+        "games": 12,
+        "wins": 12,
+        "draws": 0,
+        "losses": 0,
+        "goalsFor": 51,
+        "goalsAgainst": 15,
+        "points": 36
+      },
+      {
+        "place": 2,
+        "team": "FC Zirknitz",
+        "games": 12,
+        "wins": 7,
+        "draws": 1,
+        "losses": 4,
+        "goalsFor": 38,
+        "goalsAgainst": 30,
+        "points": 22
+      },
+      {
+        "place": 3,
+        "team": "FC Montagskicker",
+        "games": 12,
+        "wins": 7,
+        "draws": 0,
+        "losses": 5,
+        "goalsFor": 33,
+        "goalsAgainst": 35,
+        "points": 19
+      },
+      {
+        "place": 4,
+        "team": "Sulmtal-Koralm",
+        "games": 12,
+        "wins": 5,
+        "draws": 0,
+        "losses": 7,
+        "goalsFor": 38,
+        "goalsAgainst": 39,
+        "points": 15
+      },
+      {
+        "place": 5,
+        "team": "USV St. Josef 1B",
+        "games": 12,
+        "wins": 4,
+        "draws": 0,
+        "losses": 8,
+        "goalsFor": 28,
+        "goalsAgainst": 33,
+        "points": 12
+      },
+      {
+        "place": 6,
+        "team": "ÖKB Bad Gams",
+        "games": 12,
+        "wins": 3,
+        "draws": 1,
+        "losses": 8,
+        "goalsFor": 23,
+        "goalsAgainst": 38,
+        "points": 12
+      },
+      {
+        "place": 7,
+        "team": "FC St. Andrä",
+        "games": 12,
+        "wins": 2,
+        "draws": 2,
+        "losses": 8,
+        "goalsFor": 17,
+        "goalsAgainst": 43,
+        "points": 8
+      },
+      {
+        "place": 8,
+        "team": "FC Rossegg",
+        "games": 12,
+        "wins": 4,
+        "draws": 1,
+        "losses": 0,
+        "goalsFor": 27,
+        "goalsAgainst": 12,
+        "points": 13
+      }
+    ],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC St. Andrä",
+        "homeScore": 12,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Montagskicker",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 0,
+        "awayScore": 3,
+        "additionalInfo": "strafverifiziert"
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Zirknitz",
+        "homeScore": 1,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "USV St. Josef 1B",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "Sulmtal-Koralm",
+        "homeScore": 3,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "ÖKB Bad Gams",
+        "homeScore": 6,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Zirknitz",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Montagskicker",
+        "homeScore": 4,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Montagskicker",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "USV St. Josef 1B",
+        "homeScore": 4,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "Regionale Auswahl",
+        "homeScore": 15,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "SC Stainz U17",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 9,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC BMW Taxi Graz",
+        "homeScore": 11,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "SC Stainz",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "Borussia Graz",
+        "homeScore": 9,
+        "awayScore": 1,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 24
+      },
+      {
+        "name": "Manuel Pichler",
+        "goals": 20
+      },
+      {
+        "name": "Thomas Nikas",
+        "goals": 8
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 7
+      },
+      {
+        "name": "David Reisinger",
+        "goals": 6
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 4
+      },
+      {
+        "name": "Albert Ademi",
+        "goals": 4
+      },
+      {
+        "name": "Mario Eber",
+        "goals": 4
+      },
+      {
+        "name": "Eduard Orthaber",
+        "goals": 4
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 3
+      },
+      {
+        "name": "Markus Sackl",
+        "goals": 3
+      },
+      {
+        "name": "Manuel Röxeis",
+        "goals": 3
+      },
+      {
+        "name": "Hrvoje Sincek",
+        "goals": 1
+      },
+      {
+        "name": "Hans-Peter Draxler",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2015-2016",
+    "league": "Südweststeirercup",
+    "preface": null,
+    "standings": [
+      {
+        "place": 1,
+        "team": "HV TDP Stainz",
+        "games": 17,
+        "wins": 13,
+        "draws": 2,
+        "losses": 2,
+        "goalsFor": 74,
+        "goalsAgainst": 24,
+        "points": 41
+      },
+      {
+        "place": 2,
+        "team": "FC Stainztal",
+        "games": 19,
+        "wins": 13,
+        "draws": 2,
+        "losses": 4,
+        "goalsFor": 55,
+        "goalsAgainst": 42,
+        "points": 41
+      },
+      {
+        "place": 3,
+        "team": "FC Rossegg",
+        "games": 20,
+        "wins": 12,
+        "draws": 2,
+        "losses": 6,
+        "goalsFor": 72,
+        "goalsAgainst": 48,
+        "points": 38
+      },
+      {
+        "place": 4,
+        "team": "Sulmtal-Koralm II",
+        "games": 19,
+        "wins": 6,
+        "draws": 2,
+        "losses": 11,
+        "goalsFor": 37,
+        "goalsAgainst": 64,
+        "points": 20
+      },
+      {
+        "place": 5,
+        "team": "HFC Schilcher",
+        "games": 19,
+        "wins": 3,
+        "draws": 4,
+        "losses": 12,
+        "goalsFor": 34,
+        "goalsAgainst": 48,
+        "points": 13
+      },
+      {
+        "place": 6,
+        "team": "USV St. Josef 1B",
+        "games": 18,
+        "wins": 1,
+        "draws": 4,
+        "losses": 13,
+        "goalsFor": 24,
+        "goalsAgainst": 64,
+        "points": 7
+      }
+    ],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "USV St. Josef 1B",
+        "homeScore": 6,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Schilcher",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 7,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "Sulmtal-Koralm",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "Sulmtal-Koralm",
+        "homeScore": 2,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Rossegg",
+        "homeScore": 2,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "USV St. Josef 1B",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 9,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Rossegg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 5,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Schilcher",
+        "homeScore": 6,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 7,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Rossegg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 4,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "Sulmtal-Koralm",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 8,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "USV St. Josef 1B",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 0,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HC Aqua Line",
+        "homeScore": 7,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "FC Preding 1B",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 6,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "FC Superis Obervogau",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 5,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "FV St. Andrä",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 1,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 32
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 8
+      },
+      {
+        "name": "Hans-Peter Draxler",
+        "goals": 5
+      },
+      {
+        "name": "Mario Kügerl",
+        "goals": 5
+      },
+      {
+        "name": "Patrick Reinbacher",
+        "goals": 5
+      },
+      {
+        "name": "Hrvoje Sincek",
+        "goals": 4
+      },
+      {
+        "name": "David Reisinger",
+        "goals": 3
+      },
+      {
+        "name": "Albert Ademi",
+        "goals": 3
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 3
+      },
+      {
+        "name": "Thomas Nikas",
+        "goals": 2
+      },
+      {
+        "name": "Stefan Jaindl",
+        "goals": 2
+      },
+      {
+        "name": "Daniel Hechtl",
+        "goals": 2
+      },
+      {
+        "name": "Manuel Pichler",
+        "goals": 1
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 1
+      },
+      {
+        "name": "Mario Eber",
+        "goals": 1
+      },
+      {
+        "name": "Markus Sackl",
+        "goals": 1
+      },
+      {
+        "name": "Manuel Röxeis",
+        "goals": 1
+      },
+      {
+        "name": "Nico Reinbacher",
+        "goals": 1
+      },
+      {
+        "name": "Sebastian Steiner",
+        "goals": 1
+      },
+      {
+        "name": "Alexander Riedl",
+        "goals": 1
+      },
+      {
+        "name": "Dominic Gedl",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2016-2017",
+    "league": "Südweststeirercup",
+    "preface": null,
+    "standings": [],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Leutschach",
+        "homeScore": 4,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Schwanberg II",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Holzhacker",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 8,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 2,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Schilcher",
+        "homeScore": 8,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Leutschach",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Schwanberg II",
+        "homeScore": 2,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 0,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Schilcher",
+        "homeScore": 4,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Leutschach",
+        "homeScore": 0,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Schwanberg II",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 2,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Schilcher",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Holzhacker",
+        "homeScore": 4,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "Team Pachleitner Group",
+        "homeScore": 12,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Preding 1B",
+        "homeScore": 2,
+        "awayScore": 12,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "SV Fresing-Kitzeck",
+        "homeScore": 2,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFV Hirschegg",
+        "homeScore": 4,
+        "awayScore": 1,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 18
+      },
+      {
+        "name": "David Kovacs",
+        "goals": 7
+      },
+      {
+        "name": "Albert Ademi",
+        "goals": 6
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 5
+      },
+      {
+        "name": "Patrick Reinbacher",
+        "goals": 4
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 4
+      },
+      {
+        "name": "Thomas Nikas",
+        "goals": 4
+      },
+      {
+        "name": "Markus Sackl",
+        "goals": 3
+      },
+      {
+        "name": "Manuel Röxeis",
+        "goals": 3
+      },
+      {
+        "name": "Mario Kügerl",
+        "goals": 2
+      },
+      {
+        "name": "Robert Ronegg",
+        "goals": 2
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 1
+      },
+      {
+        "name": "David Reisinger",
+        "goals": 1
+      },
+      {
+        "name": "Manuel Pichler",
+        "goals": 1
+      },
+      {
+        "name": "Lukas Rathswohl",
+        "goals": 1
+      },
+      {
+        "name": "Philipp Haberl",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2017-2018",
+    "league": "Südweststeirercup",
+    "preface": "USV St. Josef 1B spielte außer Konkurrenz: die Spiele gegen St. Josef zählen nicht für die Tabelle.",
+    "standings": [
+      {
+        "place": 1,
+        "team": "HV TDP Stainz",
+        "games": 14,
+        "wins": 12,
+        "draws": 2,
+        "losses": 0,
+        "goalsFor": 67,
+        "goalsAgainst": 18,
+        "points": 38
+      },
+      {
+        "place": 2,
+        "team": "FC Holzhacker",
+        "games": 15,
+        "wins": 6,
+        "draws": 2,
+        "losses": 7,
+        "goalsFor": 56,
+        "goalsAgainst": 32,
+        "points": 20
+      },
+      {
+        "place": 3,
+        "team": "FC Stainztal",
+        "games": 14,
+        "wins": 6,
+        "draws": 0,
+        "losses": 8,
+        "goalsFor": 35,
+        "goalsAgainst": 52,
+        "points": 18
+      },
+      {
+        "place": 4,
+        "team": "HFC Schilcher",
+        "games": 15,
+        "wins": 3,
+        "draws": 0,
+        "losses": 12,
+        "goalsFor": 16,
+        "goalsAgainst": 75,
+        "points": 9
+      }
+    ],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 7,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "USV St. Josef 1B",
+        "homeScore": 16,
+        "awayScore": 1,
+        "additionalInfo": "außer Konkurrenz"
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Schilcher",
+        "homeScore": 6,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Holzhacker",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "USV St. Josef 1B",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 0,
+        "additionalInfo": "außer Konkurrenz"
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Schilcher",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 1,
+        "awayScore": 13,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Holzhacker",
+        "homeScore": 2,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Schilcher",
+        "homeScore": 5,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 6,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Schilcher",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Stainztal",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HC Aqua Line",
+        "homeScore": 7,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "FC Red Bull Salzburg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 8,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Leutschach",
+        "homeScore": 3,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "UFC Wettmannstätten 1B",
+        "homeScore": 7,
+        "awayScore": 0,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 15
+      },
+      {
+        "name": "David Kovacs",
+        "goals": 14
+      },
+      {
+        "name": "Rene Nöstel",
+        "goals": 9
+      },
+      {
+        "name": "Albert Ademi",
+        "goals": 8
+      },
+      {
+        "name": "Klaus Loscher",
+        "goals": 7
+      },
+      {
+        "name": "Philipp Haberl",
+        "goals": 6
+      },
+      {
+        "name": "Manuel Pichler",
+        "goals": 5
+      },
+      {
+        "name": "Markus Sackl",
+        "goals": 4
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 4
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 3
+      },
+      {
+        "name": "Mario Kügerl",
+        "goals": 3
+      },
+      {
+        "name": "Patrick Wolf",
+        "goals": 3
+      },
+      {
+        "name": "Michael Thomann",
+        "goals": 3
+      },
+      {
+        "name": "Sebastian Steiner",
+        "goals": 3
+      },
+      {
+        "name": "Florian Schriebl",
+        "goals": 3
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 1
+      },
+      {
+        "name": "Christian Schnitter",
+        "goals": 1
+      },
+      {
+        "name": "Florian Puchleitner",
+        "goals": 1
+      },
+      {
+        "name": "Marcel Hackl",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2018-2019",
+    "league": "Grenzlandcup",
+    "preface": null,
+    "standings": [],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Schatz Pistorf",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 5,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "SV Fresing-Kitzeck",
+        "homeScore": 2,
+        "awayScore": 8,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HC Kaindorf/Oberhaag",
+        "homeScore": 6,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Stainztal",
+        "homeScore": 3,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HC Pro Gralla",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Gasselsdorf",
+        "homeScore": 6,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HC Aqua Line",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Leutschach",
+        "homeScore": 3,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "FC Schwanberg II",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Studio A Köflach",
+        "homeScore": 4,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFV Hirschegg",
+        "homeScore": 1,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "UFC Wettmannstätten 1B",
+        "homeScore": 3,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Weststeirische Kickers",
+        "homeScore": 8,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "USV St. Josef 1B",
+        "homeScore": 2,
+        "awayScore": 2,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 17
+      },
+      {
+        "name": "Rene Nöstel",
+        "goals": 9
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 4
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 3
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 2
+      },
+      {
+        "name": "Florian Puchleitner",
+        "goals": 2
+      },
+      {
+        "name": "Hrvoje Sincek",
+        "goals": 2
+      },
+      {
+        "name": "Herbert Kohlberger",
+        "goals": 2
+      },
+      {
+        "name": "Markus Sackl",
+        "goals": 1
+      },
+      {
+        "name": "Mario Kügerl",
+        "goals": 1
+      },
+      {
+        "name": "Patrick Wolf",
+        "goals": 1
+      },
+      {
+        "name": "Rene Di Meo",
+        "goals": 1
+      },
+      {
+        "name": "Julius Reinbacher",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2019-2020",
+    "league": null,
+    "preface": "Tabelle nach der Vorrunde. Die Saison wurde wegen Corona nicht fortgesetzt.\n\nHFC Gratwein-Straßengel und STT Buschenschank Haas sind aus der Liga ausgestiegen: ihre restlichen Spiele wurden strafverifiziert und die Mannschaften an das Tabellenende gestellt.",
+    "standings": [
+      {
+        "place": 1,
+        "team": "FC Diner Pizzburg St. Johann",
+        "games": 17,
+        "wins": 14,
+        "draws": 0,
+        "losses": 3,
+        "goalsFor": 105,
+        "goalsAgainst": 30,
+        "points": 42
+      },
+      {
+        "place": 2,
+        "team": "GSV St. Oswald",
+        "games": 17,
+        "wins": 13,
+        "draws": 1,
+        "losses": 3,
+        "goalsFor": 61,
+        "goalsAgainst": 24,
+        "points": 40
+      },
+      {
+        "place": 3,
+        "team": "STT Wörgötter",
+        "games": 17,
+        "wins": 11,
+        "draws": 3,
+        "losses": 3,
+        "goalsFor": 49,
+        "goalsAgainst": 32,
+        "points": 36
+      },
+      {
+        "place": 4,
+        "team": "STT Mühlhuber",
+        "games": 17,
+        "wins": 11,
+        "draws": 2,
+        "losses": 4,
+        "goalsFor": 47,
+        "goalsAgainst": 25,
+        "points": 35
+      },
+      {
+        "place": 5,
+        "team": "STT Fürndörfler",
+        "games": 17,
+        "wins": 10,
+        "draws": 2,
+        "losses": 5,
+        "goalsFor": 48,
+        "goalsAgainst": 39,
+        "points": 32
+      },
+      {
+        "place": 6,
+        "team": "GH Prettenthaler",
+        "games": 17,
+        "wins": 9,
+        "draws": 3,
+        "losses": 5,
+        "goalsFor": 44,
+        "goalsAgainst": 37,
+        "points": 30
+      },
+      {
+        "place": 7,
+        "team": "HFC Mochart",
+        "games": 17,
+        "wins": 9,
+        "draws": 2,
+        "losses": 6,
+        "goalsFor": 54,
+        "goalsAgainst": 36,
+        "points": 29
+      },
+      {
+        "place": 8,
+        "team": "STT Mausser",
+        "games": 17,
+        "wins": 9,
+        "draws": 1,
+        "losses": 7,
+        "goalsFor": 62,
+        "goalsAgainst": 50,
+        "points": 28
+      },
+      {
+        "place": 9,
+        "team": "HFC Studio A Köflach",
+        "games": 17,
+        "wins": 8,
+        "draws": 3,
+        "losses": 6,
+        "goalsFor": 38,
+        "goalsAgainst": 42,
+        "points": 27
+      },
+      {
+        "place": 10,
+        "team": "HV TDP Stainz",
+        "games": 17,
+        "wins": 8,
+        "draws": 2,
+        "losses": 7,
+        "goalsFor": 54,
+        "goalsAgainst": 58,
+        "points": 26
+      },
+      {
+        "place": 11,
+        "team": "STT Dorfwirt Müller",
+        "games": 17,
+        "wins": 7,
+        "draws": 3,
+        "losses": 7,
+        "goalsFor": 58,
+        "goalsAgainst": 49,
+        "points": 24
+      },
+      {
+        "place": 12,
+        "team": "SK UP Voitsberg",
+        "games": 17,
+        "wins": 6,
+        "draws": 2,
+        "losses": 9,
+        "goalsFor": 35,
+        "goalsAgainst": 51,
+        "points": 20
+      },
+      {
+        "place": 13,
+        "team": "HFC Mein Lokal Gößnitz",
+        "games": 17,
+        "wins": 5,
+        "draws": 4,
+        "losses": 8,
+        "goalsFor": 32,
+        "goalsAgainst": 47,
+        "points": 19
+      },
+      {
+        "place": 14,
+        "team": "SV Geistthal",
+        "games": 17,
+        "wins": 4,
+        "draws": 2,
+        "losses": 11,
+        "goalsFor": 30,
+        "goalsAgainst": 68,
+        "points": 14
+      },
+      {
+        "place": 15,
+        "team": "STT Pichler",
+        "games": 17,
+        "wins": 4,
+        "draws": 0,
+        "losses": 13,
+        "goalsFor": 32,
+        "goalsAgainst": 54,
+        "points": 12
+      },
+      {
+        "place": 16,
+        "team": "SK Hohenburg",
+        "games": 17,
+        "wins": 2,
+        "draws": 2,
+        "losses": 13,
+        "goalsFor": 25,
+        "goalsAgainst": 57,
+        "points": 8
+      },
+      {
+        "place": 17,
+        "team": "HFC Gratwein-Straßengel",
+        "games": 17,
+        "wins": 5,
+        "draws": 0,
+        "losses": 12,
+        "goalsFor": 29,
+        "goalsAgainst": 53,
+        "points": 15
+      },
+      {
+        "place": 18,
+        "team": "STT Buschenschank Haas",
+        "games": 17,
+        "wins": 1,
+        "draws": 2,
+        "losses": 14,
+        "goalsFor": 22,
+        "goalsAgainst": 73,
+        "points": 5
+      }
+    ],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "SV Geistthal",
+        "homeScore": 8,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Pichler",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 4,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "GSV St. Oswald",
+        "homeScore": 4,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Mausser",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 4,
+        "awayScore": 1,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "GH Prettenthaler",
+        "homeScore": 1,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Dorfwirt Müller",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "FC Diner Pizzburg St. Johann",
+        "homeScore": 0,
+        "awayScore": 6,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "STT Buschenschank Haas",
+        "homeScore": 6,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Mochart",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 7,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "SK UP Voitsberg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Studio A Köflach",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "SK Hohenburg",
+        "homeScore": 2,
+        "awayScore": 2,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Gratwein-Straßengel",
+        "homeScore": 3,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Wörgötter",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 6,
+        "awayScore": 4,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HFC Mein Lokal Gößnitz",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "STT Fürndörfler",
+        "homeScore": 2,
+        "awayScore": 5,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Mühlhuber",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 2,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Testspiel",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "HFC Weststeirische Kickers",
+        "homeScore": 20,
+        "awayScore": 1,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 22
+      },
+      {
+        "name": "Rene Nöstel",
+        "goals": 15
+      },
+      {
+        "name": "Philipp Bohacek",
+        "goals": 6
+      },
+      {
+        "name": "Patrick Wolf",
+        "goals": 6
+      },
+      {
+        "name": "Herbert Kohlberger",
+        "goals": 5
+      },
+      {
+        "name": "Michael Primus",
+        "goals": 4
+      },
+      {
+        "name": "Julius Reinbacher",
+        "goals": 4
+      },
+      {
+        "name": "David Fauland",
+        "goals": 2
+      },
+      {
+        "name": "Stefan Draxler",
+        "goals": 2
+      },
+      {
+        "name": "Christian Maderthoner",
+        "goals": 1
+      },
+      {
+        "name": "Alexander Oswald",
+        "goals": 1
+      },
+      {
+        "name": "Stefan Steinbauer",
+        "goals": 1
+      },
+      {
+        "name": "Manuel Pichler",
+        "goals": 1
+      },
+      {
+        "name": "Nico Reinbacher",
+        "goals": 1
+      }
+    ]
+  },
+  {
+    "key": "2020-2021",
+    "league": "Liga B",
+    "preface": "Die Saison wurde nach dem Corona-Lockdown abgebrochen.",
+    "standings": [
+      {
+        "place": 1,
+        "team": "STT Dorfwirt Müller",
+        "games": 5,
+        "wins": 4,
+        "draws": 0,
+        "losses": 1,
+        "goalsFor": 16,
+        "goalsAgainst": 8,
+        "points": 12
+      },
+      {
+        "place": 2,
+        "team": "HFC Studio A Köflach",
+        "games": 5,
+        "wins": 3,
+        "draws": 1,
+        "losses": 1,
+        "goalsFor": 19,
+        "goalsAgainst": 11,
+        "points": 10
+      },
+      {
+        "place": 3,
+        "team": "SK UP Voitsberg",
+        "games": 6,
+        "wins": 3,
+        "draws": 1,
+        "losses": 2,
+        "goalsFor": 18,
+        "goalsAgainst": 17,
+        "points": 10
+      },
+      {
+        "place": 4,
+        "team": "STT Pichler",
+        "games": 5,
+        "wins": 3,
+        "draws": 0,
+        "losses": 2,
+        "goalsFor": 14,
+        "goalsAgainst": 6,
+        "points": 9
+      },
+      {
+        "place": 5,
+        "team": "STT Mein Lokal Gößnitz",
+        "games": 6,
+        "wins": 3,
+        "draws": 0,
+        "losses": 3,
+        "goalsFor": 18,
+        "goalsAgainst": 15,
+        "points": 9
+      },
+      {
+        "place": 6,
+        "team": "SV Geistthal",
+        "games": 4,
+        "wins": 1,
+        "draws": 1,
+        "losses": 2,
+        "goalsFor": 11,
+        "goalsAgainst": 19,
+        "points": 4
+      },
+      {
+        "place": 7,
+        "team": "SK Hohenburg",
+        "games": 5,
+        "wins": 1,
+        "draws": 0,
+        "losses": 4,
+        "goalsFor": 7,
+        "goalsAgainst": 17,
+        "points": 3
+      },
+      {
+        "place": 8,
+        "team": "HV TDP Stainz",
+        "games": 4,
+        "wins": 0,
+        "draws": 1,
+        "losses": 3,
+        "goalsFor": 7,
+        "goalsAgainst": 17,
+        "points": 1
+      }
+    ],
+    "matches": [
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "SK Hohenburg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 0,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "SK UP Voitsberg",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 3,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "STT Mein Lokal Gößnitz",
+        "awayTeam": "HV TDP Stainz",
+        "homeScore": 7,
+        "awayScore": 3,
+        "additionalInfo": null
+      },
+      {
+        "competition": "Meisterschaft",
+        "homeTeam": "HV TDP Stainz",
+        "awayTeam": "STT Dorfwirt Müller",
+        "homeScore": 1,
+        "awayScore": 4,
+        "additionalInfo": null
+      }
+    ],
+    "scorers": [
+      {
+        "name": "Daniel Fabian",
+        "goals": 2
+      },
+      {
+        "name": "Erik Hilberger",
+        "goals": 1
+      },
+      {
+        "name": "Patrick Wolf",
+        "goals": 1
+      },
+      {
+        "name": "Stefan Steinbauer",
+        "goals": 1
+      },
+      {
+        "name": "David Kovacs",
+        "goals": 1
+      },
+      {
+        "name": "Eigentor",
+        "goals": 1
+      }
+    ]
+  }
+]

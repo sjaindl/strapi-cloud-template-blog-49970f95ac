@@ -5,7 +5,7 @@
     "singularName": "hallenturnier",
     "pluralName": "hallenturniers",
     "displayName": "Hallenturnier",
-    "description": "Das aktuelle Stainzer Hallenturnier (jährlich aktualisieren). Die Anmeldung schließt nach dem Anmeldeschluss automatisch oder wenn \"Anmeldung offen\" ausgeschaltet wird."
+    "description": "Das aktuelle Stainzer Hallenturnier (jährlich aktualisieren). Die Anmeldung schließt nach dem Anmeldeschluss automatisch oder wenn \"Anmeldung offen\" ausgeschaltet wird. Ist ein Video gesetzt, zeigt die Seite das Video (das Bild ist dann das Vorschaubild)."
   },
   "options": {
     "draftAndPublish": false
@@ -24,6 +24,13 @@
       "multiple": false,
       "allowedTypes": [
         "images"
+      ]
+    },
+    "video": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "videos"
       ]
     },
     "date": {
