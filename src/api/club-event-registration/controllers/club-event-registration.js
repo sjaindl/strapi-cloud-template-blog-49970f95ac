@@ -99,9 +99,7 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
           '',
           order
             ? `Bitte überweise ${formatEuro(amount)} (${units(quantity)} à ${formatEuro(price)}):`
-            : `Fix angemeldet ist dein Team erst nach Überweisung des Nenngelds von ${formatEuro(amount)}${
-                event.registrationDeadline ? ` bis spätestens ${formatDate(event.registrationDeadline)}` : ''
-              }:`,
+            : `Fix angemeldet ist dein Team erst nach Überweisung des Nenngelds von ${formatEuro(amount)}:`,
           event.bankRecipient ? `Empfänger: ${event.bankRecipient}` : null,
           event.iban ? `IBAN: ${event.iban}` : null,
           event.bic ? `BIC: ${event.bic}` : null,
