@@ -1,0 +1,95 @@
+'use strict';
+
+/**
+ * Imports the opponents' logos into the `team` collection (media library folder "Mannschaften").
+ *
+ * Usage:
+ *   node scripts/import-team-logos.js --images <folder with the logo files>
+ *
+ * Team names in standings and matches are free text with varying spellings; the website matches them
+ * against `name` and `aliases` (ignoring case, umlauts and punctuation, so "Fuerndoerfler" needs no alias).
+ * Safe to re-run: teams are matched by name and updated.
+ */
+
+const {
+  createCounter,
+  createMediaUploader,
+  parseArgs,
+  runMigration,
+  setPublicPermissions,
+  upsert,
+} = require('./lib/migrate-utils');
+
+const TEAMS = [
+  { name: 'GSV St. Oswald', logo: 'gsvstoswald.gif', aliases: ['GSV St. Oswald bei Plankenwarth'] },
+  { name: 'HF Hirschegg', logo: 'HF Hirschegg.gif' },
+  {
+    name: 'HFC Gößnitz',
+    logo: 'HFC Gößnitz.gif',
+    aliases: ['HFC Mein Lokal Gößnitz', 'STT Mein Lokal Gössnitz'],
+  },
+  { name: 'HFC Mochart', logo: 'hfcmochart.png' },
+  { name: 'HFC Graz', logo: 'hfcgraz.png', aliases: ['HFC Graz 1999'] },
+  { name: 'HFC Studio A', logo: 'HFC Studio A.gif', aliases: ['HFC Studio A Köflach'] },
+  { name: 'FC Montagskicker', logo: 'Montagskicker.gif', aliases: ['1. FC Montagskicker', 'Montagskicker'] },
+  { name: 'STT Multitask', logo: 'multitask.png' },
+  { name: 'Sporting Pettersdorf II', logo: 'petersdorfII.gif' },
+  { name: 'Pistorf', logo: 'pistorf.gif' },
+  { name: 'SK Hohenburg', logo: 'SK Hohenburg.gif' },
+  { name: 'SK UP Voitsberg', logo: 'SK UP Voitsberg.gif' },
+  {
+    name: 'SPG HFC St. Johann',
+    logo: 'spghfcpizzburgstjohann.png',
+    aliases: ['FC Diner Pizzburg St. Johann', 'FC St. Johann/Köppling', 'St. Johann/Köppling'],
+  },
+  { name: 'STT Fürndörfler', logo: 'STT Fürndörfler.gif' },
+  { name: 'STT Pichler', logo: 'STT Pichler.gif' },
+  { name: 'GH Prettenthaler', logo: 'STT Prettenhaler.gif', aliases: ['STT Prettenthaler'] },
+  { name: 'STT Dorfwirt Müller', logo: 'sttdorfwirtmueller.png' },
+  { name: 'STT Mauser', logo: 'sttmausser.png' },
+  { name: 'STT Mühlhuber', logo: 'sttmuehlhuberg.png' },
+  { name: 'STT Wörgötter', logo: 'sttwoergoetter.png' },
+  { name: 'SV Geistthal', logo: 'SV Geistthal.gif' },
+  { name: 'USV St. Josef', logo: 'usvstjosef.gif' },
+  { name: 'Aqua Line Groß St. Florian', logo: 'aqualine.png', aliases: ['Aqua-Line Groß St. Florian', 'Aqua-line'] },
+  { name: 'FC Holzhacker', logo: 'holzhacker.png', aliases: ['FC Holzhacker 07'] },
+  { name: 'USG Berndorf', logo: 'berndorf.jpg' },
+  { name: 'SG Schilcherland', logo: 'schilcherland.jpg', aliases: ['Schilcherland II', 'SG Schilcherland Stainz II'] },
+  { name: 'Sportunion Hitzendorf', logo: 'hitzendorf.png', aliases: ['SV Hitzendorf 1B', 'SV Hitzendorf'] },
+  { name: 'HFC Schilcher', logo: 'hfcschilcher.png' },
+  { name: 'HFC Leutschach', logo: 'leutschach.jpg' },
+  { name: 'FC Stainztal', logo: 'stainztal.jpg' },
+  { name: 'HC Kaindorf/Oberhaag', logo: 'kaindorf.png', aliases: ['SV Kaindorf'] },
+  { name: 'SK Rapid Wien', logo: 'rapidwien.png', aliases: ['SK Rapid Wien Allstars', 'Rapid Wien Allstars'] },
+  {
+    name: 'FK Austria Wien',
+    logo: 'austriawien.png',
+    aliases: ['FK Austria Wien Allstars', 'Austria Wien Allstars'],
+  },
+];
+
+runMigration(async () => {
+  const args = parseArgs(['images']);
+  const media = createMediaUploader({ images: args.images });
+  const counter = createCounter();
+
+  for (const team of TEAMS) {
+    const logo = await media.get(team.logo, `team ${team.name}`, `Logo ${team.name}`, { folder: 'Mannschaften' });
+    const result = await upsert(
+      'api::team.team',
+      { name: team.name },
+      { name: team.name, aliases: (team.aliases ?? []).join('\n') || null, logo: logo ? logo.id : null }
+    );
+    counter.add('team', result);
+  }
+
+  await setPublicPermissions('team', ['find', 'findOne']);
+
+  counter.report();
+  await media.report();
+})
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

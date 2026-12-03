@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "teams",
+  "info": {
+    "singularName": "team",
+    "pluralName": "teams",
+    "displayName": "Mannschaft",
+    "description": "Gegner mit Logo. Tabelle und Spiele finden das Logo über den Namen oder einen der Alias-Namen (eine Schreibweise pro Zeile; Groß-/Kleinschreibung, Umlaute und Satzzeichen spielen keine Rolle)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "aliases": {
+      "type": "text"
+    },
+    "logo": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": ["images"]
+    }
+  }
+}
