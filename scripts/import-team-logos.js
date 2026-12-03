@@ -71,13 +71,19 @@ const TEAMS = [
   { name: 'FC Preding', logo: 'preding.png', aliases: ['FC Preding 1B', 'FC Erhart Preding'] },
   { name: 'UFC Wettmannstätten', logo: 'wettmannstaetten.png', aliases: ['UFC Wettmannstätten 1B'] },
   { name: 'SV Kitzeck', logo: 'kitzeck.png', aliases: ['SV Fresing-Kitzeck'] },
-  { name: 'FV St. Andrä/Höch', logo: 'standraehoech.png', aliases: ['FV St. Andrä'] },
-  // The former SV Sulmtal-Koralm (same club on ligaportal); "FC Schwanberg II" is assumed to be its reserve.
+  { name: 'FV St. Andrä/Höch', logo: 'standraehoech.png', aliases: ['FV St. Andrä', 'FC St. Andrä'] },
+  // The former SV Sulmtal-Koralm; its reserve played as "FC Schwanberg II".
   {
     name: 'SV Bad Schwanberg',
     logo: 'badschwanberg.png',
     aliases: ['Sulmtal-Koralm', 'Sulmtal-Koralm II', 'SV Sulmtal-Koralm', 'FC Schwanberg II'],
   },
+  { name: 'FC Rossegg', logo: 'rossegg.jpg', aliases: ['SV Rossegg'] },
+  { name: 'FC Superis Obervogau', logo: 'obervogau.png' },
+  { name: 'HFC Gratwein-Straßengel', logo: 'gratwein.png', aliases: ['SV Gratwein-Straßengel'] },
+  { name: 'STT Buschenschank Haas', logo: 'haas.jpg', aliases: ['STT Haas'] },
+  { name: 'HC Pro Gralla', logo: 'gralla.jpg', aliases: ['Hobbyclub Pro Gralla'] },
+  { name: 'Borussia Graz', logo: 'borussiagraz.gif', aliases: ['Borussia Graz 08'] },
 ];
 
 runMigration(async () => {
