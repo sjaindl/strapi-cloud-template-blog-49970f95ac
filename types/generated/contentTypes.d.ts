@@ -1269,7 +1269,7 @@ export interface ApiHallenturnierRegistrationHallenturnierRegistration
 export interface ApiHallenturnierHallenturnier extends Struct.SingleTypeSchema {
   collectionName: 'hallenturniers';
   info: {
-    description: 'Das aktuelle Stainzer Hallenturnier (j\u00E4hrlich aktualisieren). Die Anmeldung schlie\u00DFt nach dem Anmeldeschluss automatisch oder wenn "Anmeldung offen" ausgeschaltet wird.';
+    description: 'Das aktuelle Stainzer Hallenturnier (j\u00E4hrlich aktualisieren). Die Anmeldung schlie\u00DFt nach dem Anmeldeschluss automatisch oder wenn "Anmeldung offen" ausgeschaltet wird. Ist ein Video gesetzt, zeigt die Seite das Video (das Bild ist dann das Vorschaubild).';
     displayName: 'Hallenturnier';
     pluralName: 'hallenturniers';
     singularName: 'hallenturnier';
@@ -1313,6 +1313,7 @@ export interface ApiHallenturnierHallenturnier extends Struct.SingleTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    video: Schema.Attribute.Media<'videos'>;
   };
 }
 
