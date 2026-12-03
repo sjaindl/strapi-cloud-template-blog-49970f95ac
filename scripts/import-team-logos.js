@@ -66,6 +66,18 @@ const TEAMS = [
     logo: 'austriawien.png',
     aliases: ['FK Austria Wien Allstars', 'Austria Wien Allstars'],
   },
+  { name: 'FC Red Bull Salzburg', logo: 'redbullsalzburg.png' },
+  { name: 'SC Stainz', logo: 'scstainz.png', aliases: ['SC Stainz U17', 'SC Strasser Bau Stainz 1922'] },
+  { name: 'FC Preding', logo: 'preding.png', aliases: ['FC Preding 1B', 'FC Erhart Preding'] },
+  { name: 'UFC Wettmannstätten', logo: 'wettmannstaetten.png', aliases: ['UFC Wettmannstätten 1B'] },
+  { name: 'SV Kitzeck', logo: 'kitzeck.png', aliases: ['SV Fresing-Kitzeck'] },
+  { name: 'FV St. Andrä/Höch', logo: 'standraehoech.png', aliases: ['FV St. Andrä'] },
+  // The former SV Sulmtal-Koralm (same club on ligaportal); "FC Schwanberg II" is assumed to be its reserve.
+  {
+    name: 'SV Bad Schwanberg',
+    logo: 'badschwanberg.png',
+    aliases: ['Sulmtal-Koralm', 'Sulmtal-Koralm II', 'SV Sulmtal-Koralm', 'FC Schwanberg II'],
+  },
 ];
 
 runMigration(async () => {
