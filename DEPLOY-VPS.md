@@ -142,7 +142,7 @@ Check: `curl 'https://cms.hvtdpstainz.at/api/news-items?pagination[pageSize]=1'`
 - [ ] If the club area was already migrated with an older Strapi version: run `club` again after deploying this one
       (the player field `status` was renamed to `squad` because the admin could not show it, and the member lists
       got their "Stand" dates on the team page).
-- [ ] Areas migrated in this order: `announcement club fanshop documents championship videos championship-history gallery pages news-categories goldenshot events legal`.
+- [ ] Areas migrated in this order: `announcement club fanshop documents championship videos championship-history former-players gallery pages news-categories goldenshot events legal`.
 - [ ] **Legal pages:** after `legal`, check "Rechtliches" in the admin (the drafts are complete, no `[[…]]` placeholders left;
       the website would highlight any new placeholders). Have the texts
       reviewed — they are drafts, not legal advice.
@@ -171,6 +171,7 @@ runs the selected areas in production mode and always starts the server again �
 ./migrate-to-strapi.sh --strapi-dir ~/strapi --images <webroot>/assets/images championship   # after club (players)
 ./migrate-to-strapi.sh --strapi-dir ~/strapi --images <webroot>/assets/images videos   # after club + championship
 ./migrate-to-strapi.sh --strapi-dir ~/strapi championship-history   # seasons 2014-2015 to 2020-2021, after videos
+./migrate-to-strapi.sh --strapi-dir ~/strapi former-players   # page "Ehemalige Spieler", after championship-history
 ./migrate-to-strapi.sh --strapi-dir ~/strapi --images <webroot>/assets/images gallery   # ~2,900 photos, see below
 ./migrate-to-strapi.sh --strapi-dir ~/strapi --images <webroot>/assets/images --videos <webroot>/assets/videos pages   # after gallery
 ./migrate-to-strapi.sh --strapi-dir ~/strapi news-categories   # after championship + videos
@@ -262,7 +263,9 @@ copy it to the VPS and run `node scripts/import-team-logos.js --images <logo fol
 aliases in the script map the spellings used in standings and matches). Then run the area
 `championship-history` (after `videos`): it adds the seasons 2014-2015 to 2020-2021 from
 `scripts/data/championship-history.json` (extracted from the club's spreadsheet) and fills in the scores of the
-matches the video migration created.
+matches the video migration created. The area `former-players` then turns the season scorers without a
+player into former players (status "Ehemalig", page "Ehemalige Spieler") and fills empty years and goals of
+former players from their season scorers; values set in the admin are kept.
 
 **Videos & voting:** the goal videos are attached to the championship matches, so run `videos` after `club`
 and `championship` (it creates matches for older seasons and events, and fills in missing match dates).

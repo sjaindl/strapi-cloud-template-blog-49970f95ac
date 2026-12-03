@@ -1521,7 +1521,7 @@ export interface ApiPappFanPappFan extends Struct.CollectionTypeSchema {
 export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
   collectionName: 'players';
   info: {
-    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (nur f\u00FCr Torsch\u00FCtzen/Voting).';
+    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein).';
     displayName: 'Spieler';
     pluralName: 'players';
     singularName: 'player';
@@ -1553,6 +1553,7 @@ export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
       Schema.Attribute.DefaultTo<0>;
     image: Schema.Attribute.Media<'images'>;
     lastName: Schema.Attribute.String & Schema.Attribute.Required;
+    leftYear: Schema.Attribute.Integer;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
