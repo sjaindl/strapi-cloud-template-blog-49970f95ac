@@ -278,7 +278,74 @@
     "key": "2015-2016",
     "league": "Südweststeirercup",
     "preface": null,
-    "standings": [],
+    "standings": [
+      {
+        "place": 1,
+        "team": "HV TDP Stainz",
+        "games": 17,
+        "wins": 13,
+        "draws": 2,
+        "losses": 2,
+        "goalsFor": 74,
+        "goalsAgainst": 24,
+        "points": 41
+      },
+      {
+        "place": 2,
+        "team": "FC Stainztal",
+        "games": 19,
+        "wins": 13,
+        "draws": 2,
+        "losses": 4,
+        "goalsFor": 55,
+        "goalsAgainst": 42,
+        "points": 41
+      },
+      {
+        "place": 3,
+        "team": "FC Rossegg",
+        "games": 20,
+        "wins": 12,
+        "draws": 2,
+        "losses": 6,
+        "goalsFor": 72,
+        "goalsAgainst": 48,
+        "points": 38
+      },
+      {
+        "place": 4,
+        "team": "Sulmtal-Koralm II",
+        "games": 19,
+        "wins": 6,
+        "draws": 2,
+        "losses": 11,
+        "goalsFor": 37,
+        "goalsAgainst": 64,
+        "points": 20
+      },
+      {
+        "place": 5,
+        "team": "HFC Schilcher",
+        "games": 19,
+        "wins": 3,
+        "draws": 4,
+        "losses": 12,
+        "goalsFor": 34,
+        "goalsAgainst": 48,
+        "points": 13
+      },
+      {
+        "place": 6,
+        "team": "USV St. Josef 1B",
+        "games": 18,
+        "wins": 1,
+        "draws": 4,
+        "losses": 13,
+        "goalsFor": 24,
+        "goalsAgainst": 64,
+        "points": 7
+      }
+    ],
     "matches": [
       {
         "competition": "Meisterschaft",
@@ -741,8 +808,53 @@
   {
     "key": "2017-2018",
     "league": "Südweststeirercup",
-    "preface": null,
-    "standings": [],
+    "preface": "USV St. Josef 1B spielte außer Konkurrenz: die Spiele gegen St. Josef zählen nicht für die Tabelle.",
+    "standings": [
+      {
+        "place": 1,
+        "team": "HV TDP Stainz",
+        "games": 14,
+        "wins": 12,
+        "draws": 2,
+        "losses": 0,
+        "goalsFor": 67,
+        "goalsAgainst": 18,
+        "points": 38
+      },
+      {
+        "place": 2,
+        "team": "FC Holzhacker",
+        "games": 15,
+        "wins": 6,
+        "draws": 2,
+        "losses": 7,
+        "goalsFor": 56,
+        "goalsAgainst": 32,
+        "points": 20
+      },
+      {
+        "place": 3,
+        "team": "FC Stainztal",
+        "games": 14,
+        "wins": 6,
+        "draws": 0,
+        "losses": 8,
+        "goalsFor": 35,
+        "goalsAgainst": 52,
+        "points": 18
+      },
+      {
+        "place": 4,
+        "team": "HFC Schilcher",
+        "games": 15,
+        "wins": 3,
+        "draws": 0,
+        "losses": 12,
+        "goalsFor": 16,
+        "goalsAgainst": 75,
+        "points": 9
+      }
+    ],
     "matches": [
       {
         "competition": "Meisterschaft",
@@ -758,7 +870,7 @@
         "awayTeam": "USV St. Josef 1B",
         "homeScore": 16,
         "awayScore": 1,
-        "additionalInfo": null
+        "additionalInfo": "außer Konkurrenz"
       },
       {
         "competition": "Meisterschaft",
@@ -790,7 +902,7 @@
         "awayTeam": "HV TDP Stainz",
         "homeScore": 1,
         "awayScore": 0,
-        "additionalInfo": null
+        "additionalInfo": "außer Konkurrenz"
       },
       {
         "competition": "Meisterschaft",
