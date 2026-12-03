@@ -22,7 +22,7 @@ const {
 
 const TEAMS = [
   { name: 'GSV St. Oswald', logo: 'gsvstoswald.gif', aliases: ['GSV St. Oswald bei Plankenwarth'] },
-  { name: 'HF Hirschegg', logo: 'HF Hirschegg.gif' },
+  { name: 'HF Hirschegg', logo: 'HF Hirschegg.gif', aliases: ['HFV Hirschegg'] },
   {
     name: 'HFC Gößnitz',
     logo: 'HFC Gößnitz.gif',
@@ -34,7 +34,7 @@ const TEAMS = [
   { name: 'FC Montagskicker', logo: 'Montagskicker.gif', aliases: ['1. FC Montagskicker', 'Montagskicker'] },
   { name: 'STT Multitask', logo: 'multitask.png' },
   { name: 'Sporting Pettersdorf II', logo: 'petersdorfII.gif' },
-  { name: 'Pistorf', logo: 'pistorf.gif' },
+  { name: 'Pistorf', logo: 'pistorf.gif', aliases: ['FC Schatz Pistorf'] },
   { name: 'SK Hohenburg', logo: 'SK Hohenburg.gif' },
   { name: 'SK UP Voitsberg', logo: 'SK UP Voitsberg.gif' },
   {
@@ -46,12 +46,12 @@ const TEAMS = [
   { name: 'STT Pichler', logo: 'STT Pichler.gif' },
   { name: 'GH Prettenthaler', logo: 'STT Prettenhaler.gif', aliases: ['STT Prettenthaler'] },
   { name: 'STT Dorfwirt Müller', logo: 'sttdorfwirtmueller.png' },
-  { name: 'STT Mauser', logo: 'sttmausser.png' },
+  { name: 'STT Mauser', logo: 'sttmausser.png', aliases: ['STT Mausser'] },
   { name: 'STT Mühlhuber', logo: 'sttmuehlhuberg.png' },
   { name: 'STT Wörgötter', logo: 'sttwoergoetter.png' },
   { name: 'SV Geistthal', logo: 'SV Geistthal.gif' },
-  { name: 'USV St. Josef', logo: 'usvstjosef.gif' },
-  { name: 'Aqua Line Groß St. Florian', logo: 'aqualine.png', aliases: ['Aqua-Line Groß St. Florian', 'Aqua-line'] },
+  { name: 'USV St. Josef', logo: 'usvstjosef.gif', aliases: ['USV St. Josef 1B'] },
+  { name: 'Aqua Line Groß St. Florian', logo: 'aqualine.png', aliases: ['Aqua-Line Groß St. Florian', 'Aqua-line', 'HC Aqua Line'] },
   { name: 'FC Holzhacker', logo: 'holzhacker.png', aliases: ['FC Holzhacker 07'] },
   { name: 'USG Berndorf', logo: 'berndorf.jpg' },
   { name: 'SG Schilcherland', logo: 'schilcherland.jpg', aliases: ['Schilcherland II', 'SG Schilcherland Stainz II'] },
