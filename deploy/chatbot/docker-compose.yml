@@ -1,0 +1,47 @@
+# HV TDP Assistant: Flowise + Qdrant on the VPS, see DEPLOY-VPS.md section 5d.
+# Lives in /opt/chatbot next to its .env (copy of .env.example) and the data folders flowise/ and qdrant/.
+# Ports are bound to 127.0.0.1 only: Docker bypasses ufw, and nginx (/flowise) is the only way in.
+
+name: chatbot
+
+services:
+  flowise:
+    # Same version as the former systemd install (flowise --version); upgrade as a separate step.
+    image: flowiseai/flowise:${FLOWISE_VERSION}
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - '127.0.0.1:${PORT}:${PORT}'
+    volumes:
+      # Former ~/.flowise of the systemd service: database.sqlite, encryption.key (decrypts the credentials), storage, logs.
+      - ./flowise:/root/.flowise
+    depends_on:
+      - qdrant
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:${PORT}/api/v1/ping || exit 1']
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    mem_limit: 1g
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  qdrant:
+    # Same version as the Qdrant Cloud cluster the snapshot comes from (GET / on the cluster).
+    image: qdrant/qdrant:${QDRANT_VERSION}
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+      QDRANT__TELEMETRY_DISABLED: 'true'
+    # Flowise reaches it as http://qdrant:6333; the host port is only for curl on the server.
+    ports:
+      - '127.0.0.1:6333:6333'
+    volumes:
+      - ./qdrant:/qdrant/storage
+      - ./qdrant-snapshots:/qdrant/snapshots
+    mem_limit: 1g
+    logging: *logging
