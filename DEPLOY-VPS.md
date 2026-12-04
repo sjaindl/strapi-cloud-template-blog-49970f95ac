@@ -322,6 +322,11 @@ Qdrant Cloud, the tools read PHP scripts. Now both run in one Docker Compose pro
 ([`deploy/chatbot/`](deploy/chatbot/)), bound to `127.0.0.1` only, and the tools read Strapi. All steps as root;
 n8n's containers are not touched. The website and the chatflow id stay the same.
 
+**Flowise UI:** `https://flowise.hvtdpstainz.at` (CloudPanel reverse-proxy site → `127.0.0.1:3001`, Let's Encrypt,
+Flowise's own login). Not `www.hvtdpstainz.at/flowise/` — the UI loads `/assets/…` from absolute paths and stays blank
+there; that path only serves the API for the website's chat widget. Without the subdomain:
+`ssh -N -L 3001:127.0.0.1:3001 root@<server>` and `http://localhost:3001`.
+
 **1. Note what is there** (nothing changes yet):
 
 ```bash
@@ -368,7 +373,7 @@ cd /opt/chatbot && docker compose up -d
 docker compose ps; docker compose logs -f flowise    # healthy, no migration errors
 ```
 
-Check `https://www.hvtdpstainz.at/flowise`: chatflows are there and the credentials open (Flowise decrypts them with
+Check the UI (see above): chatflows are there and the credentials open (Flowise decrypts them with
 `encryption.key` — if they fail, the key or `SECRETKEY_PATH` did not come along). If anything is wrong:
 `docker compose stop flowise && systemctl start flowise`.
 
@@ -381,25 +386,45 @@ curl -s -X POST -H "api-key: $KEY" -F snapshot=@$HOME/backups/chatbot/$SNAP \
 curl -s -H "api-key: $KEY" http://127.0.0.1:6333/collections/$C   # same points_count and vectors as in step 1
 ```
 
-In the chatflow: a new credential *Qdrant API* "Qdrant local" with `QDRANT_API_KEY`; Qdrant node → server URL
-`http://qdrant:6333`, same collection, the new credential. Leave the embeddings node as it is — questions must be
-embedded with the model the stored vectors come from.
+A new credential *Qdrant API* "Qdrant local" with `QDRANT_API_KEY`. The chatbot's retriever reads through the
+**Document Store** "HV TDP Store" (not the Qdrant node on the canvas), so change its vector store config: server URL
+`http://qdrant:6333` (no `/dashboard` suffix), same collection, the new credential — save the config, **don't
+upsert**: without a record manager every upsert adds all chunks again (the Cloud collection `hvtdp-flowise` held each
+chunk six times; the clean `hvtdp-flowise-localhost` snapshot was restored under both names).
+
+**Embeddings: local Ollama.** Questions and chunks are embedded by `bge-m3` (multilingual, 1024 dimensions) in the
+`ollama` container — free and without a third party (the OpenAI embeddings ran out of credits). Pull the model once:
+`docker compose exec ollama ollama pull bge-m3`. The first call after a restart loads it (~40 s), then it stays loaded;
+a chunk takes ~1.5 s on the two vCPUs. In the Document Store: embeddings *Ollama Embeddings*, base URL
+`http://ollama:11434`, model `bge-m3`; vector store collection `hvtdp-bge-m3` with dimension 1024, then **Upsert All
+Chunks** once (~15 min for the ~600 chunks). Vectors of different models don't mix — changing the model always means a
+new collection and a new upsert. The OpenAI collections `hvtdp-flowise`/`hvtdp-flowise-localhost` stay as a fallback
+until the cleanup.
 
 **5. Point the tools at Strapi** (`https://cms.hvtdpstainz.at` + the path, all public). At most 100 entries per
 request (`maxLimit`), so every URL gets `&pagination[pageSize]=100`; `fields`/`populate` keep the answers small for
 the LLM. Responses are `{ data: [...], meta }` — adjust tool descriptions that describe the PHP output.
 
-| PHP (old) | Strapi (new) |
+The Requests Get tools of the chatflow "HV TDP Tooling Chat":
+
+| Tool | Strapi path |
 |---|---|
-| getActivePlayers.php | `/api/players?filters[squad][$eq]=Aktiv&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
-| getSquadPlayers.php | `/api/players?filters[squad][$eq]=Kader&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
-| getChefs.php | `/api/board-members?sort[0]=order:asc` |
-| getDonations.php | `/api/donations?sort[0]=date:desc` |
-| getGames.php | `/api/matches?filters[videos][id][$notNull]=true&populate[season][fields][0]=key&populate[videos][fields][0]=description&populate[videos][fields][1]=name&populate[videos][populate][player][fields][0]=lastName` |
-| getItems.php | `/api/shop-items?sort[0]=order:asc&populate[optionGroups][populate][choices]=true` |
-| getPappfans.php | `/api/papp-fans?sort[0]=order:asc` |
-| getScorers.php | `/api/scorers?fields[0]=name&fields[1]=goals&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=goals:desc` (183 entries: page 1 reaches back to 2019-2020, `&pagination[page]=2` as a second tool for older seasons) |
-| getPhotos.php | `/api/albums?fields[0]=name&fields[1]=year&fields[2]=date&sort[0]=date:desc` |
+| Kaderspieler | `/api/players?filters[squad][$eq]=Kader&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
+| aktive Spieler | same with `Aktiv` |
+| Player statistics | `/api/players?fields[0]=firstName&fields[1]=lastName&fields[2]=squad&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear&fields[6]=leftYear&sort[0]=goals:desc` |
+| Vorstand | `/api/board-members?sort[0]=order:asc` |
+| Aktive Mitglieder | `/api/members?filters[type][$eq]=Aktiv&fields[0]=firstName&fields[1]=lastName` |
+| Fördernde Mitglieder | `/api/members?filters[type][$eq]=F%C3%B6rdernd&fields[0]=firstName&fields[1]=lastName` |
+| Matchballspenden | `/api/donations?sort[0]=date:desc` |
+| Pappfans | `/api/papp-fans?sort[0]=order:asc` |
+| Fanshop | `/api/shop-items?sort[0]=order:asc&populate[optionGroups][populate][choices]=true` |
+| Tabelle | `/api/standings?fields[0]=place&fields[1]=team&fields[2]=games&fields[3]=wins&fields[4]=draws&fields[5]=losses&fields[6]=goalsFor&fields[7]=goalsAgainst&fields[8]=points&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=place:asc` |
+| Torschützen | `/api/scorers?fields[0]=name&fields[1]=goals&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=goals:desc` (183 entries: page 1 reaches back to 2019-2020) |
+| MatchInfo | `/api/matches?fields[0]=date&fields[1]=competition&fields[2]=round&fields[3]=homeTeam&fields[4]=awayTeam&fields[5]=homeScore&fields[6]=awayScore&populate[season][fields][0]=key&populate[goals][fields][0]=name&populate[goals][fields][1]=count&populate[goals][populate][player][fields][0]=lastName&sort[0]=season.key:desc&sort[1]=date:desc` (204 matches: the newest 100) |
+| Vereinsveranstaltungen | `/api/albums?fields[0]=name&fields[1]=year&fields[2]=date&sort[0]=date:desc` |
+
+The tools "Spieler der Saison" and "Tor der Saison" were removed: vote counts are private in Strapi (the winners are in
+the news).
 
 Further sources the chatbot can use: `/api/news-items` (with `category`), `/api/standings`, `/api/matches`,
 `/api/hallenturnier`, `/api/documents` (protected documents without file), `/api/players?filters[squad][$eq]=Ehemalig`.
@@ -413,12 +438,19 @@ shown), "Wer ist im Kader?", "Wer hat Matchbälle gespendet?", "Wer hat 2025/26 
 systemctl disable flowise && rm /etc/systemd/system/flowise.service && systemctl daemon-reload   # path from systemctl cat
 npm rm -g flowise                       # with the Node version the unit used
 rm -r ~<flowise user>/.flowise          # the tar from step 3 stays in ~/backups/chatbot
-ss -tlnp | grep -E ':(3000|6333)\b'     # only 127.0.0.1
+ss -tlnp | grep -E ':(3001|6333)\b'     # only 127.0.0.1
 ```
 
-Delete the nine PHP scripts (5c) in `<webroot>/api/`, then the Qdrant Cloud cluster and its API key.
+Delete the nine PHP scripts (5c) in `<webroot>/api/`, then the Qdrant Cloud cluster and its API key
+(`/root/.qdrant-cloud`), and the old OpenAI collections in the local Qdrant
+(`curl -X DELETE -H "api-key: $KEY" http://127.0.0.1:6333/collections/hvtdp-flowise`, same for
+`hvtdp-flowise-localhost`). The vhost `srv1155148.hstgr.cloud` no longer needs to proxy Flowise: point
+`location /flowise/` in the www vhost straight at `http://127.0.0.1:3001/`.
 
-**Updates:** set the new `FLOWISE_VERSION` / `QDRANT_VERSION` in `.env` (read the release notes — Flowise migrates its
+A changed `QDRANT_API_KEY` in `.env` takes effect only with `docker compose up -d qdrant` (the container reads it at
+start); the Flowise credential "Qdrant API" must hold the same value.
+
+**Updates:** set the new `FLOWISE_VERSION` / `QDRANT_VERSION` / `OLLAMA_VERSION` in `.env` (read the release notes — Flowise migrates its
 database on start, so back up `flowise/` first), then `docker compose pull && docker compose up -d`.
 
 ## 6. Backups
