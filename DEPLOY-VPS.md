@@ -299,9 +299,10 @@ postGoldenShotVote.php postHallenturnier.php postJubilaeum.php postPlayerOfTheSe
 postDuckrun.php postBigDarts.php postKleinfeldturnier.php
 ```
 
-Still needed: `getSurvey.php`, `getVisitCount.php`, `getAnalyticsData.php`, `constants.php` (+ composer files) — and, until the chatbot is switched (below), the
-nine chatbot sources `getActivePlayers.php getSquadPlayers.php getChefs.php getDonations.php getGames.php
-getItems.php getPappfans.php getScorers.php getPhotos.php`.
+Still needed: `getSurvey.php`, `getVisitCount.php`, `getAnalyticsData.php`, `constants.php` (+ composer files).
+The nine former chatbot sources `getActivePlayers.php getSquadPlayers.php getChefs.php getDonations.php getGames.php
+getItems.php getPappfans.php getScorers.php getPhotos.php` go once the chatbot reads Strapi
+([5d](#5d-chatbot-flowise--qdrant-in-docker), step 6).
 
 **Media folders** in `<webroot>/assets/` that now live in the Strapi media library: `images/gallery`,
 `images/news`, `images/team`, `images/vorstand`, `images/matchballspende`, `images/pappfan`, `images/fanshop`,
@@ -310,24 +311,115 @@ getItems.php getPappfans.php getScorers.php getPhotos.php`.
 `duckrun_2025.jpeg`. Keep a backup until you are sure nothing links to
 them from outside (old Facebook posts may link to `assets/documents/*.pdf`).
 
-**Chatbot (Flowise, `/flowise`):** its tools read the nine PHP scripts above with `?llm=true`; after the switch
-their MySQL data is no longer updated. Point the tools at Strapi instead (all public, `pagination[pageSize]=100`),
-then delete the nine scripts:
+**Chatbot (Flowise, `/flowise`):** its tools read the nine PHP scripts above with `?llm=true`, whose MySQL data is
+no longer updated — switched to Strapi in [5d](#5d-chatbot-flowise--qdrant-in-docker).
+
+## 5d. Chatbot: Flowise + Qdrant in Docker
+
+The HV TDP Assistant (`/flowise`, embedded by the website's `src/assets/js/chatbot.js`) is a Flowise chatflow with a
+Qdrant vector store and tools that fetch club data. Flowise used to run as the systemd service `flowise`, Qdrant in
+Qdrant Cloud, the tools read PHP scripts. Now both run in one Docker Compose project in `/opt/chatbot`
+([`deploy/chatbot/`](deploy/chatbot/)), bound to `127.0.0.1` only, and the tools read Strapi. All steps as root;
+n8n's containers are not touched. The website and the chatflow id stay the same.
+
+**1. Note what is there** (nothing changes yet):
+
+```bash
+systemctl cat flowise              # ExecStart, User, Environment= / EnvironmentFile= → the data folder and variables
+flowise --version                  # or: npm ls -g flowise  → FLOWISE_VERSION
+ls -la ~<flowise user>/.flowise    # database.sqlite, encryption.key, storage/, logs/ (or the paths from the unit)
+grep -rn -A5 'flowise' /etc/nginx/sites-enabled/   # the port /flowise is proxied to → PORT
+```
+
+In the Flowise UI note the chatflow's Qdrant node (collection name, credential), the embeddings node (model) and the
+tool nodes that call the PHP scripts. Then the Qdrant Cloud cluster (URL and API key from the Qdrant Cloud console):
+
+```bash
+CLOUD=https://<cluster>.cloud.qdrant.io:6333; CKEY=<cloud api key>; C=<collection>
+curl -s -H "api-key: $CKEY" $CLOUD/                    # "version" → QDRANT_VERSION (with a leading v)
+curl -s -H "api-key: $CKEY" $CLOUD/collections/$C      # points_count, vectors config — compare after step 4
+```
+
+**2. Prepare `/opt/chatbot`** (Flowise keeps running):
+
+```bash
+mkdir -p /opt/chatbot/qdrant /opt/chatbot/qdrant-snapshots ~/backups/chatbot
+cp /home/hvtdp-cms/strapi/deploy/chatbot/docker-compose.yml /opt/chatbot/   # after git pull in ~/strapi
+cp /home/hvtdp-cms/strapi/deploy/chatbot/.env.example /opt/chatbot/.env
+chmod 600 /opt/chatbot/.env    # versions, PORT, QDRANT_API_KEY (openssl rand -hex 32), the unit's variables
+cd /opt/chatbot && docker compose config -q && docker compose pull
+docker run --rm --entrypoint id flowiseai/flowise:<FLOWISE_VERSION>   # uid=0 → /root/.flowise mount is right
+```
+
+Snapshot the Qdrant Cloud collection and download it (it doubles as the Qdrant backup — the collection is static):
+
+```bash
+SNAP=$(curl -s -X POST -H "api-key: $CKEY" $CLOUD/collections/$C/snapshots | python3 -c 'import sys,json;print(json.load(sys.stdin)["result"]["name"])')
+curl -s -H "api-key: $CKEY" -o ~/backups/chatbot/$SNAP $CLOUD/collections/$C/snapshots/$SNAP
+```
+
+**3. Switch Flowise** (a few minutes of chatbot downtime):
+
+```bash
+systemctl stop flowise
+tar czf ~/backups/chatbot/flowise-systemd_$(date +%F).tgz -C ~<flowise user> .flowise
+cp -a ~<flowise user>/.flowise /opt/chatbot/flowise && chown -R root:root /opt/chatbot/flowise
+cd /opt/chatbot && docker compose up -d
+docker compose ps; docker compose logs -f flowise    # healthy, no migration errors
+```
+
+Check `https://www.hvtdpstainz.at/flowise`: chatflows are there and the credentials open (Flowise decrypts them with
+`encryption.key` — if they fail, the key or `SECRETKEY_PATH` did not come along). If anything is wrong:
+`docker compose stop flowise && systemctl start flowise`.
+
+**4. Restore the collection and rewire the chatflow:**
+
+```bash
+KEY=<QDRANT_API_KEY>
+curl -s -X POST -H "api-key: $KEY" -F snapshot=@$HOME/backups/chatbot/$SNAP \
+  "http://127.0.0.1:6333/collections/$C/snapshots/upload?priority=snapshot"
+curl -s -H "api-key: $KEY" http://127.0.0.1:6333/collections/$C   # same points_count and vectors as in step 1
+```
+
+In the chatflow: a new credential *Qdrant API* "Qdrant local" with `QDRANT_API_KEY`; Qdrant node → server URL
+`http://qdrant:6333`, same collection, the new credential. Leave the embeddings node as it is — questions must be
+embedded with the model the stored vectors come from.
+
+**5. Point the tools at Strapi** (`https://cms.hvtdpstainz.at` + the path, all public). At most 100 entries per
+request (`maxLimit`), so every URL gets `&pagination[pageSize]=100`; `fields`/`populate` keep the answers small for
+the LLM. Responses are `{ data: [...], meta }` — adjust tool descriptions that describe the PHP output.
 
 | PHP (old) | Strapi (new) |
 |---|---|
-| getActivePlayers.php | `/api/players?filters[status][$eq]=Aktiv&fields[0]=firstName&fields[1]=lastName&fields[2]=position` |
-| getSquadPlayers.php | `/api/players?filters[status][$eq]=Kader&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=jerseyNumber` |
+| getActivePlayers.php | `/api/players?filters[squad][$eq]=Aktiv&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
+| getSquadPlayers.php | `/api/players?filters[squad][$eq]=Kader&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
 | getChefs.php | `/api/board-members?sort[0]=order:asc` |
 | getDonations.php | `/api/donations?sort[0]=date:desc` |
 | getGames.php | `/api/matches?filters[videos][id][$notNull]=true&populate[season][fields][0]=key&populate[videos][fields][0]=description&populate[videos][fields][1]=name&populate[videos][populate][player][fields][0]=lastName` |
 | getItems.php | `/api/shop-items?sort[0]=order:asc&populate[optionGroups][populate][choices]=true` |
 | getPappfans.php | `/api/papp-fans?sort[0]=order:asc` |
-| getScorers.php | `/api/scorers?populate[season][fields][0]=key&populate[player][fields][0]=firstName&populate[player][fields][1]=lastName` |
+| getScorers.php | `/api/scorers?fields[0]=name&fields[1]=goals&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=goals:desc` (183 entries: page 1 reaches back to 2019-2020, `&pagination[page]=2` as a second tool for older seasons) |
 | getPhotos.php | `/api/albums?fields[0]=name&fields[1]=year&fields[2]=date&sort[0]=date:desc` |
 
-Further sources the chatbot can use now: `/api/news-items` (with `category`), `/api/standings`, `/api/matches`,
-`/api/hallenturnier`, `/api/documents` (protected documents without file).
+Further sources the chatbot can use: `/api/news-items` (with `category`), `/api/standings`, `/api/matches`,
+`/api/hallenturnier`, `/api/documents` (protected documents without file), `/api/players?filters[squad][$eq]=Ehemalig`.
+
+Save the chatflow and test in its chat and on the website: "Wann wurde der HV TDP gegründet?" (vector store, sources
+shown), "Wer ist im Kader?", "Wer hat Matchbälle gespendet?", "Wer hat 2025/26 die meisten Tore geschossen?".
+
+**6. Clean up** (after a few days without problems):
+
+```bash
+systemctl disable flowise && rm /etc/systemd/system/flowise.service && systemctl daemon-reload   # path from systemctl cat
+npm rm -g flowise                       # with the Node version the unit used
+rm -r ~<flowise user>/.flowise          # the tar from step 3 stays in ~/backups/chatbot
+ss -tlnp | grep -E ':(3000|6333)\b'     # only 127.0.0.1
+```
+
+Delete the nine PHP scripts (5c) in `<webroot>/api/`, then the Qdrant Cloud cluster and its API key.
+
+**Updates:** set the new `FLOWISE_VERSION` / `QDRANT_VERSION` in `.env` (read the release notes — Flowise migrates its
+database on start, so back up `flowise/` first), then `docker compose pull && docker compose up -d`.
 
 ## 6. Backups
 
@@ -355,6 +447,19 @@ gunzip -c ~/backups/db/strapi_<date>.sql.gz | mysql -u strapi_hvtdp -p strapi_hv
 rsync -a --delete ~/backups/uploads/<date>/ ~/strapi/public/uploads/
 pm2 start strapi-hvtdp
 ```
+
+**Chatbot** ([5d](#5d-chatbot-flowise--qdrant-in-docker)): the Qdrant collection is static, its backup is the snapshot
+in root's `~/backups/chatbot/`. Flowise (chatflows, credentials, `encryption.key`, chat history) lives in
+`/opt/chatbot/flowise`; back it up nightly as root (`crontab -e`):
+
+```
+0 4 * * * tar czf /root/backups/chatbot/flowise_$(date +\%F).tgz -C /opt/chatbot flowise && find /root/backups/chatbot -name 'flowise_*.tgz' -mtime +14 -delete
+```
+
+Restore: `docker compose stop flowise`, replace `/opt/chatbot/flowise` with the tar's content, `docker compose start flowise`.
+After a change to the Qdrant collection (new documents upserted in Flowise), take a new snapshot:
+`curl -X POST -H "api-key: $KEY" http://127.0.0.1:6333/collections/<collection>/snapshots` (lands in
+`/opt/chatbot/qdrant-snapshots/<collection>/`).
 
 ## 7. MCP server (AI access, e.g. Claude Code)
 
