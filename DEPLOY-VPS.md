@@ -396,10 +396,17 @@ chunk six times; the clean `hvtdp-flowise-localhost` snapshot was restored under
 `ollama` container — free and without a third party (the OpenAI embeddings ran out of credits). Pull the model once:
 `docker compose exec ollama ollama pull bge-m3`. The first call after a restart loads it (~40 s), then it stays loaded;
 a chunk takes ~1.5 s on the two vCPUs. In the Document Store: embeddings *Ollama Embeddings*, base URL
-`http://ollama:11434`, model `bge-m3`; vector store collection `hvtdp-bge-m3` with dimension 1024, then **Upsert All
-Chunks** once (~15 min for the ~600 chunks). Vectors of different models don't mix — changing the model always means a
-new collection and a new upsert. The OpenAI collections `hvtdp-flowise`/`hvtdp-flowise-localhost` stay as a fallback
-until the cleanup.
+`http://ollama:11434`, model `bge-m3`; vector store collection `hvtdp-chatbot` with dimension 1024; record manager
+*SQLite Record Manager* (namespace `hvtdp-chatbot`, cleanup `full`, source key `source`), then **Upsert All Chunks**
+(~20 min for the ~620 chunks; through nginx the request ends with a 504 after 900 s, Flowise finishes anyway). With the
+record manager a later upsert only embeds new or changed chunks and removes deleted ones — without it, every upsert
+adds all chunks again. Vectors of different models don't mix: changing the model means a new collection and a full
+upsert.
+
+**News loader:** the store's loader "News (Strapi)" is a *Custom Document Loader* that reads all `news-items` from
+Strapi (page by page), drops images, links and HTML, and makes chunks of at most ~1500 characters, each starting with
+title, date and category; `metadata.source` is the news link (`https://www.hvtdpstainz.at/#/news/<newsId>`). After new
+news: open the loader → *Process*, then *Upsert All Chunks* (only the new news are embedded).
 
 **5. Point the tools at Strapi** (`https://cms.hvtdpstainz.at` + the path, all public). At most 100 entries per
 request (`maxLimit`), so every URL gets `&pagination[pageSize]=100`; `fields`/`populate` keep the answers small for
@@ -442,10 +449,15 @@ ss -tlnp | grep -E ':(3001|6333)\b'     # only 127.0.0.1
 ```
 
 Delete the nine PHP scripts (5c) in `<webroot>/api/`, then the Qdrant Cloud cluster and its API key
-(`/root/.qdrant-cloud`), and the old OpenAI collections in the local Qdrant
-(`curl -X DELETE -H "api-key: $KEY" http://127.0.0.1:6333/collections/hvtdp-flowise`, same for
-`hvtdp-flowise-localhost`). The vhost `srv1155148.hstgr.cloud` no longer needs to proxy Flowise: point
-`location /flowise/` in the www vhost straight at `http://127.0.0.1:3001/`.
+(`/root/.qdrant-cloud`), and the old collections in the local Qdrant (`curl -X DELETE -H "api-key: $KEY"
+http://127.0.0.1:6333/collections/<name>`). `location /flowise/` in the www vhost proxies straight to
+`http://127.0.0.1:3001/` (`proxy_http_version 1.1`, `Host $host`); the hand-made vhost `srv1155148.hstgr.cloud`
+(phpMyAdmin only) answers 404 on `/`. CloudPanel keeps each site's vhost in its database
+(`/home/clp/htdocs/app/data/db.sq3`, table `site`, with CRLF line endings) — edit vhosts in CloudPanel, or change the
+file and the database together, otherwise the next save in CloudPanel brings the old block back.
+
+Done on 2026-12-05: systemd unit and `/opt/flowise` removed, the nine PHP scripts deleted (copy in
+`/root/backups/chatbot/php-chatbot-sources_*.tgz`), old collections and the unused second "HV TDP Store" deleted.
 
 A changed `QDRANT_API_KEY` in `.env` takes effect only with `docker compose up -d qdrant` (the container reads it at
 start); the Flowise credential "Qdrant API" must hold the same value.
