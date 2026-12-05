@@ -408,36 +408,32 @@ Strapi (page by page), drops images, links and HTML, and makes chunks of at most
 title, date and category; `metadata.source` is the news link (`https://www.hvtdpstainz.at/#/news/<newsId>`). After new
 news: open the loader → *Process*, then *Upsert All Chunks* (only the new news are embedded).
 
-**5. Point the tools at Strapi** (`https://cms.hvtdpstainz.at` + the path, all public). At most 100 entries per
-request (`maxLimit`), so every URL gets `&pagination[pageSize]=100`; `fields`/`populate` keep the answers small for
-the LLM. Responses are `{ data: [...], meta }` — adjust tool descriptions that describe the PHP output.
+**5. Tools, model and limits.** The tools read `GET /api/chatbot/:topic` ([`src/api/chatbot`](src/api/chatbot/), public,
+no content type): compact plain text, one line per entry, about a tenth of the tokens of the REST API's JSON (all ten
+topics together ~15k characters instead of ~140k). Topics: `spieler` (all players with status, position, games, goals,
+years), `vorstand`, `mitglieder`, `spenden`, `pappfans`, `fanshop`, `veranstaltungen`, and per season `tabelle`,
+`torschuetzen`, `spiele` (with goal scorers) — `?saison=2025-2026` or `2025/26`, default the newest season with
+entries, `alle` for every season; the first line lists the available seasons. Answers are cached for 60 s. Deploying a
+change: `git pull` in `~/strapi` as `hvtdp-cms`, `pm2 restart strapi-hvtdp` (no admin build needed).
 
-The Requests Get tools of the chatflow "HV TDP Tooling Chat":
+In the chatflow "HV TDP Tooling Chat" each topic is one *Requests Get* tool
+(`https://cms.hvtdpstainz.at/api/chatbot/<topic>`); `tabelle`, `torschuetzen` and `spiele` have a query params schema
+with `saison`, so the model asks for one season instead of all. Keep tool descriptions short — they are sent with every
+LLM call. Vote counts are private in Strapi, so there are no poll tools (the winners are in the news).
 
-| Tool | Strapi path |
-|---|---|
-| Kaderspieler | `/api/players?filters[squad][$eq]=Kader&fields[0]=firstName&fields[1]=lastName&fields[2]=position&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear` |
-| aktive Spieler | same with `Aktiv` |
-| Player statistics | `/api/players?fields[0]=firstName&fields[1]=lastName&fields[2]=squad&fields[3]=games&fields[4]=goals&fields[5]=memberSinceYear&fields[6]=leftYear&sort[0]=goals:desc` |
-| Vorstand | `/api/board-members?sort[0]=order:asc` |
-| Aktive Mitglieder | `/api/members?filters[type][$eq]=Aktiv&fields[0]=firstName&fields[1]=lastName` |
-| Fördernde Mitglieder | `/api/members?filters[type][$eq]=F%C3%B6rdernd&fields[0]=firstName&fields[1]=lastName` |
-| Matchballspenden | `/api/donations?sort[0]=date:desc` |
-| Pappfans | `/api/papp-fans?sort[0]=order:asc` |
-| Fanshop | `/api/shop-items?sort[0]=order:asc&populate[optionGroups][populate][choices]=true` |
-| Tabelle | `/api/standings?fields[0]=place&fields[1]=team&fields[2]=games&fields[3]=wins&fields[4]=draws&fields[5]=losses&fields[6]=goalsFor&fields[7]=goalsAgainst&fields[8]=points&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=place:asc` |
-| Torschützen | `/api/scorers?fields[0]=name&fields[1]=goals&populate[season][fields][0]=key&sort[0]=season.key:desc&sort[1]=goals:desc` (183 entries: page 1 reaches back to 2019-2020) |
-| MatchInfo | `/api/matches?fields[0]=date&fields[1]=competition&fields[2]=round&fields[3]=homeTeam&fields[4]=awayTeam&fields[5]=homeScore&fields[6]=awayScore&populate[season][fields][0]=key&populate[goals][fields][0]=name&populate[goals][fields][1]=count&populate[goals][populate][player][fields][0]=lastName&sort[0]=season.key:desc&sort[1]=date:desc` (204 matches: the newest 100) |
-| Vereinsveranstaltungen | `/api/albums?fields[0]=name&fields[1]=year&fields[2]=date&sort[0]=date:desc` |
+Cost settings (the bot is public, every question costs money):
 
-The tools "Spieler der Saison" and "Tor der Saison" were removed: vote counts are private in Strapi (the winners are in
-the news).
-
-Further sources the chatbot can use: `/api/news-items` (with `category`), `/api/standings`, `/api/matches`,
-`/api/hallenturnier`, `/api/documents` (protected documents without file), `/api/players?filters[squad][$eq]=Ehemalig`.
+- Model `anthropic/claude-haiku-5.5` via OpenRouter ($0.10 / $0.50 per 1M tokens), no `temperature` (Haiku 5.5
+  rejects non-default sampling values), `maxTokens` 1024.
+- Tool Agent `maxIterations` 3, buffer memory `k` 3; the system message asks for concise answers, only the tools
+  needed, and `saison` for matches/table/scorers.
+- Rate limit in the chatflow's configuration: 10 messages per 60 s.
+- **OpenRouter:** a monthly credit limit on the API key Flowise uses; *Activity* shows tokens and cost per request.
+- **LangSmith** (chatflow → Analyse Chatflow, project "HVTDP Flowise"): traces of every LLM call with token counts and
+  tool outputs — the place to see why a question was expensive.
 
 Save the chatflow and test in its chat and on the website: "Wann wurde der HV TDP gegründet?" (vector store, sources
-shown), "Wer ist im Kader?", "Wer hat Matchbälle gespendet?", "Wer hat 2025/26 die meisten Tore geschossen?".
+shown), "Wer ist im Kader?", "Wer hat zuletzt einen Matchball gespendet?", "Wer war 2025/26 Torschützenkönig?".
 
 **6. Clean up** (after a few days without problems):
 
