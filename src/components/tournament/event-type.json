@@ -1,0 +1,44 @@
+{
+  "collectionName": "components_tournament_event_types",
+  "info": {
+    "displayName": "Ereignistyp",
+    "icon": "bulletList",
+    "description": "Was während eines Spiels erfasst wird (Tor, Karte, 180er …). Wirkung \"goal\" zählt ein Tor für das eigene Team, \"ownGoal\" für den Gegner. Ereignisse mit gleicher Statistik (z. B. \"Karten\") werden gemeinsam gezählt; Strafpunkte ergeben die Fair-Play-Wertung."
+  },
+  "options": {},
+  "attributes": {
+    "key": {
+      "type": "string",
+      "required": true,
+      "regex": "^[A-Za-z0-9]+$"
+    },
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "icon": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "effect": {
+      "type": "enumeration",
+      "enum": [
+        "none",
+        "goal",
+        "ownGoal"
+      ],
+      "default": "none",
+      "required": true
+    },
+    "stat": {
+      "type": "string"
+    },
+    "penaltyPoints": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    }
+  }
+}

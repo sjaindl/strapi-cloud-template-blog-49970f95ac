@@ -1,0 +1,30 @@
+{
+  "collectionName": "components_tournament_events",
+  "info": {
+    "displayName": "Spielereignis",
+    "icon": "clock",
+    "description": "Ein erfasstes Ereignis (Typ = Schlüssel eines Ereignistyps des Turniers)."
+  },
+  "options": {},
+  "attributes": {
+    "type": {
+      "type": "string",
+      "required": true
+    },
+    "side": {
+      "type": "enumeration",
+      "enum": [
+        "home",
+        "away"
+      ],
+      "required": true
+    },
+    "player": {
+      "type": "string"
+    },
+    "minute": {
+      "type": "integer",
+      "min": 0
+    }
+  }
+}

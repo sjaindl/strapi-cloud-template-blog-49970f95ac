@@ -1,0 +1,42 @@
+{
+  "collectionName": "components_tournament_scorings",
+  "info": {
+    "displayName": "Wertung",
+    "icon": "chartBubble",
+    "description": "Punkte für Sieg/Remis/Niederlage, ob Remis erlaubt sind und wie das Ergebnis heißt (Tore, Sätze, Punkte). Mit Sätzen (Darts) ist das Ergebnis die Anzahl gewonnener Sätze, die Legs stehen in den Satzdetails."
+  },
+  "options": {},
+  "attributes": {
+    "pointsWin": {
+      "type": "integer",
+      "default": 3,
+      "min": 0,
+      "required": true
+    },
+    "pointsDraw": {
+      "type": "integer",
+      "default": 1,
+      "min": 0,
+      "required": true
+    },
+    "pointsLoss": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "required": true
+    },
+    "drawsAllowed": {
+      "type": "boolean",
+      "default": true
+    },
+    "scoreUnit": {
+      "type": "string",
+      "default": "Tore",
+      "required": true
+    },
+    "setsMode": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

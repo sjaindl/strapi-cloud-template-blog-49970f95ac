@@ -1,0 +1,597 @@
+'use strict';
+
+/**
+ * Database side of the Turnierplaner: loads a tournament with all its parts, builds the snapshot the website
+ * shows, runs the draw, turns it into groups and a schedule, keeps the KO teams up to date and records match
+ * events. The rules themselves live in the pure modules next to this one.
+ */
+
+const { computeStats, rankBest, withDefaults } = require('./standings');
+const { draw, sourceLabel } = require('./structure');
+const { buildPlan } = require('./plan');
+const { schedule, viennaTime } = require('./schedule');
+const { resolve } = require('./advance');
+const { preset } = require('./presets');
+const bus = require('./bus');
+
+const UID = {
+  tournament: 'api::tournament.tournament',
+  team: 'api::tournament-team.tournament-team',
+  stage: 'api::tournament-stage.tournament-stage',
+  group: 'api::tournament-group.tournament-group',
+  match: 'api::tournament-match.tournament-match',
+};
+
+/** Raised for requests the current state does not allow; `status` is the HTTP status for the controller. */
+class TournamentError extends Error {
+  constructor(message, status = 409) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const id = (relation) => relation?.documentId ?? null;
+const ref = { fields: ['documentId'] };
+
+async function load(strapi, filters) {
+  const tournament = await strapi.documents(UID.tournament).findFirst({
+    filters,
+    populate: { image: true, scoring: true, eventTypes: true, timeline: true, clubEvent: { fields: ['documentId', 'slug', 'title'] } },
+  });
+  if (!tournament) return null;
+  const byTournament = { tournament: { documentId: tournament.documentId } };
+  const [teams, stages, groups, matches] = await Promise.all([
+    strapi.documents(UID.team).findMany({ filters: byTournament, populate: { players: true }, sort: ['name:asc'], limit: -1 }),
+    strapi.documents(UID.stage).findMany({ filters: byTournament, sort: ['order:asc', 'id:asc'], limit: -1 }),
+    strapi.documents(UID.group).findMany({ filters: byTournament, populate: { teams: ref, stage: ref }, sort: ['order:asc', 'name:asc'], limit: -1 }),
+    strapi.documents(UID.match).findMany({
+      filters: byTournament,
+      populate: { events: true, homeTeam: ref, awayTeam: ref, stage: ref, group: ref },
+      limit: -1,
+    }),
+  ]);
+  return { tournament, teams, stages, groups, matches };
+}
+
+const loadById = (strapi, documentId) => load(strapi, { documentId });
+
+/** Settings the engine needs, with the sport's template for anything not set. */
+function rules(tournament) {
+  const template = preset(tournament.sport);
+  return {
+    id: tournament.documentId,
+    scoring: withDefaults(tournament.scoring ?? template.scoring),
+    tiebreakers: Array.isArray(tournament.tiebreakers) ? tournament.tiebreakers : template.tiebreakers,
+    eventTypes: (tournament.eventTypes ?? []).map(({ id: _id, ...type }) => type),
+    seed: tournament.seed ?? tournament.documentId,
+  };
+}
+
+/** Matches as engine objects, in play order (stage, round, slot; the third-place match before the final). */
+function engineMatches(data) {
+  const stageOrder = new Map(data.stages.map((stage, index) => [stage.documentId, index]));
+  return data.matches
+    .map((match) => ({
+      id: match.documentId,
+      key: match.key,
+      stage: id(match.stage),
+      group: id(match.group),
+      round: match.round,
+      slot: match.slot,
+      roundName: match.roundName,
+      label: match.label,
+      homeTeam: id(match.homeTeam),
+      awayTeam: id(match.awayTeam),
+      homeSource: match.homeSource ?? null,
+      awaySource: match.awaySource ?? null,
+      status: match.status,
+      homeScore: match.homeScore,
+      awayScore: match.awayScore,
+      homePenalties: match.homePenalties,
+      awayPenalties: match.awayPenalties,
+      sets: match.sets ?? null,
+      events: (match.events ?? []).map(({ id: eventId, type, side, player, minute }) => ({ id: eventId, type, side, player, minute })),
+      scheduledAt: match.scheduledAt,
+      field: match.field,
+      clockStartedAt: match.clockStartedAt,
+      clockElapsed: match.clockElapsed ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        (stageOrder.get(a.stage) ?? 0) - (stageOrder.get(b.stage) ?? 0) ||
+        (a.round ?? 0) - (b.round ?? 0) ||
+        (a.slot ?? 0) - (b.slot ?? 0) ||
+        String(a.scheduledAt).localeCompare(String(b.scheduledAt))
+    );
+}
+
+const engineGroups = (data) =>
+  data.groups.map((group) => ({ id: group.documentId, name: group.name, stage: id(group.stage), teams: (group.teams ?? []).map(id) }));
+
+/** The JSON of GET /api/tournaments/:slug/live. `admin` adds the full draw and the team contacts. */
+function snapshot(data, { admin = false } = {}) {
+  const { tournament } = data;
+  const settings = rules(tournament);
+  const matches = engineMatches(data);
+  const groups = engineGroups(data);
+  const { tables } = resolve(settings, groups, matches);
+  const teamNames = new Map(data.teams.map((team) => [team.documentId, team.name]));
+  const byKey = new Map(matches.map((match) => [match.key, match]));
+  const side = (team, source) => ({ team, label: team ? teamNames.get(team) ?? '' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)) });
+
+  return {
+    version: bus.version(tournament.documentId),
+    tournament: {
+      id: tournament.documentId,
+      slug: tournament.slug,
+      name: tournament.name,
+      sport: tournament.sport,
+      status: tournament.status,
+      date: tournament.date,
+      startTime: tournament.startTime,
+      venue: tournament.venue,
+      lead: tournament.lead,
+      description: tournament.description,
+      image: tournament.image?.url ?? null,
+      livestreamUrl: tournament.livestreamUrl,
+      fields: Array.isArray(tournament.fields) ? tournament.fields : [],
+      matchDuration: tournament.matchDuration,
+      breakDuration: tournament.breakDuration,
+      usePots: tournament.usePots,
+      scoring: settings.scoring,
+      tiebreakers: settings.tiebreakers,
+      eventTypes: settings.eventTypes,
+      timeline: (tournament.timeline ?? []).map(({ time, title, text }) => ({ time, title, text })),
+      clubEvent: tournament.clubEvent ? { slug: tournament.clubEvent.slug, title: tournament.clubEvent.title } : null,
+    },
+    teams: data.teams.map((team) => ({
+      id: team.documentId,
+      name: team.name,
+      shortName: team.shortName,
+      pot: team.pot,
+      players: (team.players ?? []).map(({ name, number }) => ({ name, number })),
+      ...(admin ? { contact: team.contact } : {}),
+    })),
+    stages: data.stages.map((stage) => {
+      const stageTables = tables.filter((table) => table.stage === stage.documentId);
+      const drawState = stage.draw;
+      return {
+        id: stage.documentId,
+        name: stage.name,
+        type: stage.type,
+        order: stage.order,
+        groupCount: stage.groupCount,
+        doubleRoundRobin: stage.doubleRoundRobin,
+        advancePerGroup: stage.advancePerGroup,
+        advanceBest: stage.advanceBest,
+        thirdPlace: stage.thirdPlace,
+        draw: drawState
+          ? {
+              mode: drawState.mode,
+              total: drawState.sequence.length,
+              revealed: drawState.revealed,
+              confirmed: Boolean(drawState.confirmedAt),
+              sequence: admin ? drawState.sequence : drawState.sequence.slice(0, drawState.revealed),
+            }
+          : null,
+        groups: stageTables.map((table) => ({
+          id: groups.find((group) => group.name === table.group)?.id,
+          name: table.group,
+          complete: table.complete,
+          rows: table.rows,
+        })),
+        best:
+          stage.type === 'groups' && stage.advanceBest > 0 && stageTables.length > 1
+            ? { rank: stage.advancePerGroup + 1, count: stage.advanceBest, rows: rankBest(stageTables, stage.advancePerGroup + 1, settings.seed) }
+            : null,
+      };
+    }),
+    matches: matches.map((match) => ({
+      id: match.id,
+      key: match.key,
+      stage: match.stage,
+      group: match.group,
+      round: match.round,
+      slot: match.slot,
+      roundName: match.roundName,
+      label: match.label,
+      home: side(match.homeTeam, match.homeSource),
+      away: side(match.awayTeam, match.awaySource),
+      scheduledAt: match.scheduledAt,
+      field: match.field,
+      status: match.status,
+      homeScore: match.homeScore ?? null,
+      awayScore: match.awayScore ?? null,
+      homePenalties: match.homePenalties ?? null,
+      awayPenalties: match.awayPenalties ?? null,
+      sets: match.sets,
+      events: match.events,
+      clock: { startedAt: match.clockStartedAt ?? null, elapsed: match.clockElapsed },
+    })),
+    stats: computeStats(matches, settings.eventTypes, settings.scoring),
+  };
+}
+
+// Tournaments whose KO teams are being updated right now: their own match updates must not start another run.
+const advancing = new Set();
+const isAdvancing = (tournament) => advancing.has(tournament);
+
+/**
+ * Writes the KO teams that follow from the current results and moves the tournament status along
+ * (drawn → running with the first started match, running → finished when every match is finished).
+ */
+async function advance(strapi, tournamentId) {
+  if (!tournamentId || advancing.has(tournamentId)) return;
+  advancing.add(tournamentId);
+  try {
+    const data = await loadById(strapi, tournamentId);
+    if (!data || !data.matches.length) return;
+    const matches = engineMatches(data);
+    const { updates } = resolve(rules(data.tournament), engineGroups(data), matches);
+    const byKey = new Map(matches.map((match) => [match.key, match]));
+    for (const update of updates) {
+      await strapi.documents(UID.match).update({
+        documentId: byKey.get(update.key).id,
+        data: { homeTeam: update.homeTeam, awayTeam: update.awayTeam },
+      });
+    }
+
+    const { status } = data.tournament;
+    const started = matches.some((match) => match.status !== 'scheduled');
+    const done = matches.every((match) => match.status === 'finished');
+    const next = done ? 'finished' : started && ['drawn', 'finished'].includes(status) ? 'running' : null;
+    if (next && next !== status) {
+      await strapi.documents(UID.tournament).update({ documentId: tournamentId, data: { status: next } });
+    }
+  } finally {
+    advancing.delete(tournamentId);
+  }
+}
+
+const firstStage = (data) => {
+  const stage = data.stages[0];
+  if (!stage) throw new TournamentError('Lege zuerst die Turnierstufen an.', 400);
+  return stage;
+};
+
+const saveDraw = (strapi, stage, drawState) => strapi.documents(UID.stage).update({ documentId: stage.documentId, data: { draw: drawState } });
+
+/** Starts the draw of the first stage: the whole sequence is drawn now, `live` reveals it one lot at a time. */
+async function startDraw(strapi, tournamentId, { mode = 'live' } = {}) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  if (data.groups.length || data.matches.length) throw new TournamentError('Die Auslosung ist schon bestätigt. Setze sie zuerst zurück.');
+  const stage = firstStage(data);
+  const groupCount = stage.type === 'groups' ? Math.max(1, stage.groupCount || 1) : 0;
+  if (data.teams.length < 2 || (groupCount && data.teams.length < groupCount * 2)) {
+    throw new TournamentError(`Zu wenige Teams (${data.teams.length}) für ${groupCount || 'die KO-Phase'}${groupCount ? ' Gruppen' : ''}.`, 400);
+  }
+  const sequence = draw(
+    data.teams.map((team) => ({ id: team.documentId, pot: team.pot })),
+    groupCount,
+    { usePots: data.tournament.usePots !== false }
+  );
+  const drawState = { mode: mode === 'instant' ? 'instant' : 'live', sequence, revealed: mode === 'instant' ? sequence.length : 0, startedAt: new Date().toISOString() };
+  await saveDraw(strapi, stage, drawState);
+  return drawState;
+}
+
+/** Reveals the next lot (step 1) or takes the last one back (step -1). */
+async function stepDraw(strapi, tournamentId, step) {
+  const data = await loadById(strapi, tournamentId);
+  const stage = data && firstStage(data);
+  const drawState = stage?.draw;
+  if (!drawState || drawState.confirmedAt) throw new TournamentError('Keine offene Auslosung.');
+  drawState.revealed = Math.min(drawState.sequence.length, Math.max(0, drawState.revealed + step));
+  await saveDraw(strapi, stage, drawState);
+  return drawState;
+}
+
+/** Swaps two teams in the draw (their groups, or their seeding positions in a KO draw). */
+async function swapDraw(strapi, tournamentId, a, b) {
+  const data = await loadById(strapi, tournamentId);
+  const stage = data && firstStage(data);
+  const drawState = stage?.draw;
+  if (!drawState || drawState.confirmedAt) throw new TournamentError('Keine offene Auslosung.');
+  const first = drawState.sequence.findIndex((entry) => entry.team === a);
+  const second = drawState.sequence.findIndex((entry) => entry.team === b);
+  if (first < 0 || second < 0) throw new TournamentError('Team nicht in der Auslosung.', 400);
+  const sequence = drawState.sequence;
+  if (stage.type === 'groups') {
+    [sequence[first].group, sequence[second].group] = [sequence[second].group, sequence[first].group];
+  } else {
+    [sequence[first], sequence[second]] = [sequence[second], sequence[first]];
+  }
+  await saveDraw(strapi, stage, drawState);
+  return drawState;
+}
+
+/** Dependencies of each match for the schedule: its KO sources, and the whole group stage for group places. */
+function withDeps(matches) {
+  const groupStageKeys = new Map();
+  for (const match of matches) {
+    if (match.group) groupStageKeys.set(match.stage, [...(groupStageKeys.get(match.stage) ?? []), match.key]);
+  }
+  const allGroupKeys = [...groupStageKeys.values()].flat();
+  return matches.map((match) => {
+    const sources = [match.homeSource, match.awaySource].filter(Boolean);
+    return {
+      ...match,
+      deps: [
+        ...sources.filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key),
+        ...(sources.some((source) => source.type === 'group' || source.type === 'best') ? allGroupKeys : []),
+      ],
+    };
+  });
+}
+
+function scheduleOptions(tournament) {
+  if (!tournament.date) throw new TournamentError('Lege zuerst das Datum des Turniers fest.', 400);
+  return {
+    start: viennaTime(tournament.date, (tournament.startTime ?? '09:00').slice(0, 5)),
+    fields: Array.isArray(tournament.fields) && tournament.fields.length ? tournament.fields : ['Feld 1'],
+    matchMinutes: tournament.matchDuration ?? 10,
+    breakMinutes: tournament.breakDuration ?? 2,
+  };
+}
+
+/** Times and fields for the matches; a plan that cannot be scheduled is reported to the admin. */
+function planTimes(matches, tournament) {
+  try {
+    return schedule(matches, scheduleOptions(tournament));
+  } catch (error) {
+    if (error instanceof TournamentError) throw error;
+    throw new TournamentError(error.message, 400);
+  }
+}
+
+/** Confirms the revealed draw: creates the groups and all matches with their schedule. */
+async function confirmDraw(strapi, tournamentId) {
+  const data = await loadById(strapi, tournamentId);
+  const stage = data && firstStage(data);
+  const drawState = stage?.draw;
+  if (!drawState || drawState.confirmedAt) throw new TournamentError('Keine offene Auslosung.');
+  if (drawState.revealed < drawState.sequence.length) throw new TournamentError('Es sind noch nicht alle Lose gezogen.');
+  if (data.groups.length || data.matches.length) throw new TournamentError('Es gibt schon Gruppen oder Spiele.');
+
+  let plan;
+  try {
+    plan = buildPlan(
+      data.stages.map((entry) => ({
+        id: entry.documentId,
+        type: entry.type,
+        groupCount: entry.groupCount,
+        doubleRoundRobin: entry.doubleRoundRobin,
+        advancePerGroup: entry.advancePerGroup,
+        advanceBest: entry.advanceBest,
+        thirdPlace: entry.thirdPlace,
+      })),
+      drawState.sequence
+    );
+  } catch (error) {
+    throw new TournamentError(error.message, 400);
+  }
+  const slots = planTimes(plan.matches, data.tournament);
+
+  advancing.add(tournamentId);
+  try {
+    await strapi.db.transaction(async () => {
+      const groupIds = new Map();
+      for (const group of plan.groups) {
+        const created = await strapi.documents(UID.group).create({
+          data: { tournament: tournamentId, stage: group.stage, name: group.name, order: group.drawOrder, teams: group.teams },
+        });
+        groupIds.set(group.name, created.documentId);
+      }
+      for (const match of plan.matches) {
+        const slot = slots.get(match.key);
+        await strapi.documents(UID.match).create({
+          data: {
+            tournament: tournamentId,
+            stage: match.stage,
+            group: match.group ? groupIds.get(match.group) : null,
+            key: match.key,
+            round: match.round,
+            slot: match.slot,
+            roundName: match.roundName,
+            label: match.label,
+            homeTeam: match.homeTeam,
+            awayTeam: match.awayTeam,
+            homeSource: match.homeSource,
+            awaySource: match.awaySource,
+            scheduledAt: slot.scheduledAt,
+            field: slot.field,
+            status: 'scheduled',
+          },
+        });
+      }
+      await saveDraw(strapi, stage, { ...drawState, confirmedAt: new Date().toISOString() });
+      if (['draft', 'registration'].includes(data.tournament.status)) {
+        await strapi.documents(UID.tournament).update({ documentId: tournamentId, data: { status: 'drawn' } });
+      }
+    });
+  } finally {
+    advancing.delete(tournamentId);
+    bus.changed(tournamentId);
+  }
+  return { groups: plan.groups.length, matches: plan.matches.length };
+}
+
+const started = (data) => data.matches.some((match) => match.status !== 'scheduled');
+
+/** Deletes the groups and matches and clears the draw (only before the first match has started). */
+async function resetDraw(strapi, tournamentId) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  if (started(data)) throw new TournamentError('Es wurden schon Spiele gestartet.');
+  advancing.add(tournamentId);
+  try {
+    await strapi.db.transaction(async () => {
+      for (const match of data.matches) await strapi.documents(UID.match).delete({ documentId: match.documentId });
+      for (const group of data.groups) await strapi.documents(UID.group).delete({ documentId: group.documentId });
+      for (const stage of data.stages) if (stage.draw) await saveDraw(strapi, stage, null);
+      if (data.tournament.status === 'drawn') {
+        await strapi.documents(UID.tournament).update({ documentId: tournamentId, data: { status: 'registration' } });
+      }
+    });
+  } finally {
+    advancing.delete(tournamentId);
+    bus.changed(tournamentId);
+  }
+}
+
+/** Plans the times and fields again (e.g. after changing the start time or the fields), before the first match. */
+async function reschedule(strapi, tournamentId) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  if (!data.matches.length) throw new TournamentError('Es gibt noch keinen Spielplan.');
+  if (started(data)) throw new TournamentError('Es wurden schon Spiele gestartet; ändere die Zeiten einzeln.');
+  const matches = withDeps(engineMatches(data));
+  const slots = planTimes(matches, data.tournament);
+  for (const match of matches) {
+    const slot = slots.get(match.key);
+    if (slot.scheduledAt !== match.scheduledAt || slot.field !== match.field) {
+      await strapi.documents(UID.match).update({ documentId: match.id, data: { scheduledAt: slot.scheduledAt, field: slot.field } });
+    }
+  }
+}
+
+/** Creates a team for every registration of the linked event (Veranstaltung) that is not in the tournament yet. */
+async function importRegistrations(strapi, tournamentId) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  if (!data.tournament.clubEvent) throw new TournamentError('Das Turnier ist mit keiner Veranstaltung verknüpft.', 400);
+  const registrations = await strapi.documents('api::club-event-registration.club-event-registration').findMany({
+    filters: { event: { documentId: data.tournament.clubEvent.documentId }, teamName: { $notNull: true } },
+    sort: ['createdAt:asc'],
+    limit: -1,
+  });
+  const known = new Set(data.teams.map((team) => team.name.trim().toLowerCase()));
+  const created = [];
+  for (const registration of registrations) {
+    const name = registration.teamName.trim();
+    if (!name || known.has(name.toLowerCase())) continue;
+    known.add(name.toLowerCase());
+    await strapi.documents(UID.team).create({ data: { tournament: tournamentId, name, contact: registration.email } });
+    created.push(name);
+  }
+  return { created };
+}
+
+async function loadMatch(strapi, documentId) {
+  const match = await strapi.documents(UID.match).findOne({ documentId, populate: { events: true, tournament: { populate: { eventTypes: true } } } });
+  if (!match) throw new TournamentError('Spiel nicht gefunden.', 404);
+  return match;
+}
+
+const keepEvents = (events) => events.map(({ id: eventId, type, side, player, minute }) => ({ id: eventId, type, side, player, minute }));
+
+/** Score change of an event: a goal counts for its side, an own goal for the other side. */
+function scoreEffect(match, type, side, sign) {
+  const effect = (match.tournament.eventTypes ?? []).find((entry) => entry.key === type)?.effect;
+  const scoring = effect === 'goal' ? side : effect === 'ownGoal' ? (side === 'home' ? 'away' : 'home') : null;
+  if (!scoring) return {};
+  const field = `${scoring}Score`;
+  return { [field]: Math.max(0, (match[field] ?? 0) + sign) };
+}
+
+/** Records an event (goal, card, …); goals change the score, and a scheduled match goes live. */
+async function addEvent(strapi, matchId, { type, side, player, minute }) {
+  const match = await loadMatch(strapi, matchId);
+  if (!(match.tournament.eventTypes ?? []).some((entry) => entry.key === type)) throw new TournamentError('Unbekannter Ereignistyp.', 400);
+  if (side !== 'home' && side !== 'away') throw new TournamentError('Seite muss home oder away sein.', 400);
+  const event = {
+    type,
+    side,
+    player: player ? String(player).trim().slice(0, 100) : null,
+    minute: Number.isInteger(minute) && minute >= 0 ? minute : null,
+  };
+  return strapi.documents(UID.match).update({
+    documentId: matchId,
+    data: {
+      events: [...keepEvents(match.events ?? []), event],
+      homeScore: match.homeScore ?? 0,
+      awayScore: match.awayScore ?? 0,
+      ...scoreEffect(match, type, side, 1),
+      ...(match.status === 'scheduled' ? { status: 'live' } : {}),
+    },
+    populate: { events: true },
+  });
+}
+
+/** Removes an event again and takes back its score change. */
+async function removeEvent(strapi, matchId, eventId) {
+  const match = await loadMatch(strapi, matchId);
+  const event = (match.events ?? []).find((entry) => String(entry.id) === String(eventId));
+  if (!event) throw new TournamentError('Ereignis nicht gefunden.', 404);
+  return strapi.documents(UID.match).update({
+    documentId: matchId,
+    data: { events: keepEvents(match.events.filter((entry) => entry !== event)), ...scoreEffect(match, event.type, event.side, -1) },
+    populate: { events: true },
+  });
+}
+
+/** Match clock: start (the match goes live), pause or reset. The running time is clockElapsed + (now − clockStartedAt). */
+async function clock(strapi, matchId, action) {
+  const match = await loadMatch(strapi, matchId);
+  const now = new Date();
+  const running = match.clockStartedAt ? Math.round((now - new Date(match.clockStartedAt)) / 1000) : 0;
+  const data =
+    action === 'start'
+      ? {
+          clockStartedAt: match.clockStartedAt ?? now.toISOString(),
+          ...(match.status === 'scheduled' ? { status: 'live', homeScore: match.homeScore ?? 0, awayScore: match.awayScore ?? 0 } : {}),
+        }
+      : action === 'pause'
+        ? { clockStartedAt: null, clockElapsed: (match.clockElapsed ?? 0) + running }
+        : action === 'reset'
+          ? { clockStartedAt: null, clockElapsed: 0 }
+          : null;
+  if (!data) throw new TournamentError('Aktion muss start, pause oder reset sein.', 400);
+  return strapi.documents(UID.match).update({ documentId: matchId, data });
+}
+
+/** Fills in the sport's template and a seed for "Los" when a tournament is created without them. */
+function applyDefaults(data) {
+  const template = preset(data.sport ?? 'football');
+  const slug =
+    data.slug ||
+    String(data.name ?? '')
+      .toLowerCase()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  return {
+    ...data,
+    ...(slug ? { slug } : {}),
+    scoring: data.scoring ?? template.scoring,
+    tiebreakers: data.tiebreakers ?? template.tiebreakers,
+    eventTypes: data.eventTypes ?? template.eventTypes,
+    fields: data.fields ?? ['Feld 1'],
+    seed: data.seed ?? Math.random().toString(36).slice(2, 10),
+  };
+}
+
+module.exports = {
+  UID,
+  TournamentError,
+  load,
+  loadById,
+  snapshot,
+  advance,
+  isAdvancing,
+  startDraw,
+  stepDraw,
+  swapDraw,
+  confirmDraw,
+  resetDraw,
+  reschedule,
+  importRegistrations,
+  addEvent,
+  removeEvent,
+  clock,
+  applyDefaults,
+};

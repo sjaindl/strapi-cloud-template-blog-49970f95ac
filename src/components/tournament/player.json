@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_tournament_players",
+  "info": {
+    "displayName": "Spieler",
+    "icon": "user",
+    "description": "Spieler eines Turnierteams."
+  },
+  "options": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "number": {
+      "type": "integer",
+      "min": 0
+    }
+  }
+}

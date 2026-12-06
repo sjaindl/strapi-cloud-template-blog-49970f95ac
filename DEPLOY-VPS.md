@@ -461,6 +461,39 @@ start); the Flowise credential "Qdrant API" must hold the same value.
 **Updates:** set the new `FLOWISE_VERSION` / `QDRANT_VERSION` / `OLLAMA_VERSION` in `.env` (read the release notes — Flowise migrates its
 database on start, so back up `flowise/` first), then `docker compose pull && docker compose up -d`.
 
+## 5e. Turnierplaner (spielplan. / spielplan-admin.hvtdpstainz.at)
+
+Content types `tournament`, `tournament-team`, `-stage`, `-group`, `-match` (components under `tournament.*`), rules
+in `src/utils/tournament` (unit tests: `npm test`). The website app is built in the hvtdp repo (`projects/turnier`).
+
+**Strapi**
+
+1. Deploy the Strapi version as usual (`git pull`, `npm ci`, `npm run build`, `pm2 restart strapi-hvtdp`); the
+   tables are created on start.
+2. Permissions: `scripts/migrate-to-strapi.sh tournament` from the hvtdp repo (or
+   `NODE_ENV=production node scripts/migrate-tournament.js` with pm2 stopped). It grants the Public role
+   `find`/`findOne` on tournaments and creates the role **Turnier-Admin** with all tournament actions. Safe to re-run;
+   run it again after new tournament actions are added.
+3. CORS: if `.env` sets `CORS_ORIGINS`, add `https://spielplan.hvtdpstainz.at,https://spielplan-admin.hvtdpstainz.at`
+   (the defaults in `config/middlewares.js` already contain them), then restart.
+4. Admin accounts: Strapi admin → Content Manager → User → *Create new entry*: username, e-mail, password,
+   **confirmed** on, role **Turnier-Admin**. They log in on spielplan-admin.hvtdpstainz.at, not in the Strapi admin.
+
+**Live stream (SSE).** `GET /api/tournaments/:slug/stream` stays open and sends `event: update` after every change
+plus a comment every 20 s. The response header `X-Accel-Buffering: no` switches off nginx buffering, and the
+heartbeat keeps it below nginx's default `proxy_read_timeout` (60 s), so the cms vhost needs no change. Strapi has to
+run as **one** process (pm2 fork mode, as now): the change notifications are in memory. Check:
+
+```bash
+curl -N https://cms.hvtdpstainz.at/api/tournaments/<slug>/stream   # prints "event: update" right away, ": ping" every 20 s
+```
+
+**Websites.** DNS: A/AAAA records for `spielplan` and `spielplan-admin` (same IPs as `www`). In CloudPanel create a
+static site `spielplan.hvtdpstainz.at` and add `spielplan-admin.hvtdpstainz.at` as a second domain of it (or a second
+static site with the same files), issue Let's Encrypt for both, and upload the contents of
+`dist/turnier/browser/` into the document root. The app uses hash routing, so no rewrite rules are needed; it shows
+the admin only on the `spielplan-admin` host.
+
 ## 6. Backups
 
 `scripts/backup.sh` backs up the database (`mysqldump`, credentials from `.env`) to `~/backups/db/` and takes a

@@ -155,6 +155,131 @@ export interface ShopOptionGroup extends Struct.ComponentSchema {
   };
 }
 
+export interface TournamentEvent extends Struct.ComponentSchema {
+  collectionName: 'components_tournament_events';
+  info: {
+    description: 'Ein erfasstes Ereignis (Typ = Schl\u00FCssel eines Ereignistyps des Turniers).';
+    displayName: 'Spielereignis';
+    icon: 'clock';
+  };
+  attributes: {
+    minute: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    player: Schema.Attribute.String;
+    side: Schema.Attribute.Enumeration<['home', 'away']> &
+      Schema.Attribute.Required;
+    type: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
+export interface TournamentEventType extends Struct.ComponentSchema {
+  collectionName: 'components_tournament_event_types';
+  info: {
+    description: 'Was w\u00E4hrend eines Spiels erfasst wird (Tor, Karte, 180er \u2026). Wirkung "goal" z\u00E4hlt ein Tor f\u00FCr das eigene Team, "ownGoal" f\u00FCr den Gegner. Ereignisse mit gleicher Statistik (z. B. "Karten") werden gemeinsam gez\u00E4hlt; Strafpunkte ergeben die Fair-Play-Wertung.';
+    displayName: 'Ereignistyp';
+    icon: 'bulletList';
+  };
+  attributes: {
+    color: Schema.Attribute.String;
+    effect: Schema.Attribute.Enumeration<['none', 'goal', 'ownGoal']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'none'>;
+    icon: Schema.Attribute.String;
+    key: Schema.Attribute.String & Schema.Attribute.Required;
+    label: Schema.Attribute.String & Schema.Attribute.Required;
+    penaltyPoints: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    stat: Schema.Attribute.String;
+  };
+}
+
+export interface TournamentPlayer extends Struct.ComponentSchema {
+  collectionName: 'components_tournament_players';
+  info: {
+    description: 'Spieler eines Turnierteams.';
+    displayName: 'Spieler';
+    icon: 'user';
+  };
+  attributes: {
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    number: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+  };
+}
+
+export interface TournamentScoring extends Struct.ComponentSchema {
+  collectionName: 'components_tournament_scorings';
+  info: {
+    description: 'Punkte f\u00FCr Sieg/Remis/Niederlage, ob Remis erlaubt sind und wie das Ergebnis hei\u00DFt (Tore, S\u00E4tze, Punkte). Mit S\u00E4tzen (Darts) ist das Ergebnis die Anzahl gewonnener S\u00E4tze, die Legs stehen in den Satzdetails.';
+    displayName: 'Wertung';
+    icon: 'chartBubble';
+  };
+  attributes: {
+    drawsAllowed: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    pointsDraw: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    pointsLoss: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    pointsWin: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<3>;
+    scoreUnit: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'Tore'>;
+    setsMode: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+  };
+}
+
+export interface TournamentTimelineItem extends Struct.ComponentSchema {
+  collectionName: 'components_tournament_timeline_items';
+  info: {
+    description: 'Ein Punkt im Ablauf des Turniertags (z. B. 09:30 Gruppenphase).';
+    displayName: 'Ablauf-Punkt';
+    icon: 'clock';
+  };
+  attributes: {
+    text: Schema.Attribute.String;
+    time: Schema.Attribute.String;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
 declare module '@strapi/strapi' {
   export namespace Public {
     export interface ComponentSchemas {
@@ -168,6 +293,11 @@ declare module '@strapi/strapi' {
       'shared.slider': SharedSlider;
       'shop.choice': ShopChoice;
       'shop.option-group': ShopOptionGroup;
+      'tournament.event': TournamentEvent;
+      'tournament.event-type': TournamentEventType;
+      'tournament.player': TournamentPlayer;
+      'tournament.scoring': TournamentScoring;
+      'tournament.timeline-item': TournamentTimelineItem;
     }
   }
 }

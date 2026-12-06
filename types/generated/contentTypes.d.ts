@@ -1982,6 +1982,360 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiTournamentGroupTournamentGroup
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_groups';
+  info: {
+    description: 'Gruppen der Gruppenphase, beim Best\u00E4tigen der Auslosung erzeugt.';
+    displayName: 'Turnier-Gruppe';
+    pluralName: 'tournament-groups';
+    singularName: 'tournament-group';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-group.tournament-group'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    order: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    publishedAt: Schema.Attribute.DateTime;
+    stage: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-stage.tournament-stage'
+    >;
+    teams: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::tournament-team.tournament-team'
+    >;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTournamentMatchTournamentMatch
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_matches';
+  info: {
+    description: 'Spiele eines Turniers. KO-Spiele haben Platzhalter (homeSource/awaySource); die Teams werden automatisch eingetragen, sobald Gruppe oder Vorrunde entschieden sind. Ergebnis und Ereignisse werden in der Live-Erfassung gepflegt.';
+    displayName: 'Turnier-Spiel';
+    pluralName: 'tournament-matches';
+    singularName: 'tournament-match';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    awayPenalties: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    awayScore: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    awaySource: Schema.Attribute.JSON;
+    awayTeam: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-team.tournament-team'
+    >;
+    clockElapsed: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    clockStartedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    events: Schema.Attribute.Component<'tournament.event', true>;
+    field: Schema.Attribute.String;
+    group: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-group.tournament-group'
+    >;
+    homePenalties: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    homeScore: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    homeSource: Schema.Attribute.JSON;
+    homeTeam: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-team.tournament-team'
+    >;
+    key: Schema.Attribute.String & Schema.Attribute.Required;
+    label: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-match.tournament-match'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    round: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    roundName: Schema.Attribute.String;
+    scheduledAt: Schema.Attribute.DateTime;
+    sets: Schema.Attribute.JSON;
+    slot: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    stage: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-stage.tournament-stage'
+    >;
+    status: Schema.Attribute.Enumeration<['scheduled', 'live', 'finished']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'scheduled'>;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTournamentStageTournamentStage
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_stages';
+  info: {
+    description: 'Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. "Weiter je Gruppe" und "beste N\u00E4chstplatzierte" gelten f\u00FCr die Gruppenphase. Die Auslosung (draw) steht bei der ersten Stufe.';
+    displayName: 'Turnier-Stufe';
+    pluralName: 'tournament-stages';
+    singularName: 'tournament-stage';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    advanceBest: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    advancePerGroup: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<2>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    doubleRoundRobin: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    draw: Schema.Attribute.JSON;
+    groupCount: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-stage.tournament-stage'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    order: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    publishedAt: Schema.Attribute.DateTime;
+    thirdPlace: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    type: Schema.Attribute.Enumeration<['groups', 'knockout']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'groups'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTournamentTeamTournamentTeam
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_teams';
+  info: {
+    description: 'Teams eines Turniers mit Lostopf (1 = gesetzt) und Spielern. Die Kontaktadresse ist nicht \u00F6ffentlich.';
+    displayName: 'Turnier-Team';
+    pluralName: 'tournament-teams';
+    singularName: 'tournament-team';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    contact: Schema.Attribute.Email & Schema.Attribute.Private;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    groups: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::tournament-group.tournament-group'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-team.tournament-team'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    players: Schema.Attribute.Component<'tournament.player', true>;
+    pot: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
+    publishedAt: Schema.Attribute.DateTime;
+    shortName: Schema.Attribute.String;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
+  collectionName: 'tournaments';
+  info: {
+    description: 'Turniere des Turnierplaners (spielplan.hvtdpstainz.at). Im Status "Entwurf" ist ein Turnier nicht \u00F6ffentlich. Wertung, Tiebreaker und Ereignistypen kommen beim Anlegen aus der Vorlage der Sportart.';
+    displayName: 'Turnier';
+    pluralName: 'tournaments';
+    singularName: 'tournament';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    breakDuration: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<2>;
+    clubEvent: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::club-event.club-event'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.Date;
+    description: Schema.Attribute.RichText;
+    eventTypes: Schema.Attribute.Component<'tournament.event-type', true>;
+    fields: Schema.Attribute.JSON;
+    image: Schema.Attribute.Media<'images'>;
+    lead: Schema.Attribute.Text;
+    livestreamUrl: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament.tournament'
+    > &
+      Schema.Attribute.Private;
+    matchDuration: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<10>;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    scoring: Schema.Attribute.Component<'tournament.scoring', false>;
+    seed: Schema.Attribute.String & Schema.Attribute.Private;
+    slug: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    sport: Schema.Attribute.Enumeration<
+      ['football', 'darts', 'boccia', 'other']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'football'>;
+    startTime: Schema.Attribute.Time;
+    status: Schema.Attribute.Enumeration<
+      ['draft', 'registration', 'drawn', 'running', 'finished']
+    > &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'draft'>;
+    tiebreakers: Schema.Attribute.JSON;
+    timeline: Schema.Attribute.Component<'tournament.timeline-item', true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    usePots: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    venue: Schema.Attribute.String;
+  };
+}
+
 export interface ApiVideoVideo extends Struct.CollectionTypeSchema {
   collectionName: 'videos';
   info: {
@@ -2586,6 +2940,11 @@ declare module '@strapi/strapi' {
       'api::story.story': ApiStoryStory;
       'api::team-page.team-page': ApiTeamPageTeamPage;
       'api::team.team': ApiTeamTeam;
+      'api::tournament-group.tournament-group': ApiTournamentGroupTournamentGroup;
+      'api::tournament-match.tournament-match': ApiTournamentMatchTournamentMatch;
+      'api::tournament-stage.tournament-stage': ApiTournamentStageTournamentStage;
+      'api::tournament-team.tournament-team': ApiTournamentTeamTournamentTeam;
+      'api::tournament.tournament': ApiTournamentTournament;
       'api::video.video': ApiVideoVideo;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;

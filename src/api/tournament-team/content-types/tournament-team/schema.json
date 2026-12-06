@@ -1,0 +1,51 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_teams",
+  "info": {
+    "singularName": "tournament-team",
+    "pluralName": "tournament-teams",
+    "displayName": "Turnier-Team",
+    "description": "Teams eines Turniers mit Lostopf (1 = gesetzt) und Spielern. Die Kontaktadresse ist nicht öffentlich."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "shortName": {
+      "type": "string"
+    },
+    "pot": {
+      "type": "integer",
+      "min": 1
+    },
+    "contact": {
+      "type": "email",
+      "private": true
+    },
+    "players": {
+      "type": "component",
+      "repeatable": true,
+      "component": "tournament.player"
+    },
+    "groups": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::tournament-group.tournament-group",
+      "mappedBy": "teams"
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

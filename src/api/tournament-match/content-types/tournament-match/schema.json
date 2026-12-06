@@ -1,0 +1,117 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_matches",
+  "info": {
+    "singularName": "tournament-match",
+    "pluralName": "tournament-matches",
+    "displayName": "Turnier-Spiel",
+    "description": "Spiele eines Turniers. KO-Spiele haben Platzhalter (homeSource/awaySource); die Teams werden automatisch eingetragen, sobald Gruppe oder Vorrunde entschieden sind. Ergebnis und Ereignisse werden in der Live-Erfassung gepflegt."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "stage": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-stage.tournament-stage"
+    },
+    "group": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-group.tournament-group"
+    },
+    "key": {
+      "type": "string",
+      "required": true
+    },
+    "round": {
+      "type": "integer",
+      "min": 1
+    },
+    "slot": {
+      "type": "integer",
+      "min": 0
+    },
+    "roundName": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "homeTeam": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-team.tournament-team"
+    },
+    "awayTeam": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-team.tournament-team"
+    },
+    "homeSource": {
+      "type": "json"
+    },
+    "awaySource": {
+      "type": "json"
+    },
+    "scheduledAt": {
+      "type": "datetime"
+    },
+    "field": {
+      "type": "string"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "scheduled",
+        "live",
+        "finished"
+      ],
+      "default": "scheduled",
+      "required": true
+    },
+    "homeScore": {
+      "type": "integer",
+      "min": 0
+    },
+    "awayScore": {
+      "type": "integer",
+      "min": 0
+    },
+    "homePenalties": {
+      "type": "integer",
+      "min": 0
+    },
+    "awayPenalties": {
+      "type": "integer",
+      "min": 0
+    },
+    "sets": {
+      "type": "json"
+    },
+    "events": {
+      "type": "component",
+      "repeatable": true,
+      "component": "tournament.event"
+    },
+    "clockStartedAt": {
+      "type": "datetime"
+    },
+    "clockElapsed": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

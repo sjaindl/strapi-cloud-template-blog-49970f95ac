@@ -100,6 +100,33 @@ const TYPES = {
     populate: { season: true, player: true },
     title: (scorer) => join([season(scorer.season), `${fullName(scorer.player) ?? scorer.name} (${scorer.goals} ${scorer.goals === 1 ? 'Tor' : 'Tore'})`]),
   },
+  'api::tournament.tournament': { populate: {}, title: () => null },
+  // "HV TDP Hallenturnier 2027 · Kicker Bärnbach"
+  'api::tournament-team.tournament-team': {
+    populate: { tournament: true },
+    title: (team) => join([team.tournament?.name, team.name]),
+  },
+  'api::tournament-stage.tournament-stage': {
+    populate: { tournament: true },
+    title: (stage) => join([stage.tournament?.name, `${stage.order}. ${stage.name}`]),
+  },
+  'api::tournament-group.tournament-group': {
+    populate: { tournament: true },
+    title: (group) => join([group.tournament?.name, group.name]),
+  },
+  // "HV TDP Hallenturnier 2027 · Viertelfinale 1 · Kicker Bärnbach – Union Greim 3:1 (13:30, Feld 1)"
+  'api::tournament-match.tournament-match': {
+    populate: { tournament: true, homeTeam: true, awayTeam: true },
+    title: (match) => {
+      const score = match.homeScore !== null && match.awayScore !== null ? ` ${match.homeScore}:${match.awayScore}` : '';
+      const time = match.scheduledAt
+        ? new Date(match.scheduledAt).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' })
+        : '';
+      const when = join([time, match.field], ', ');
+      const teams = `${match.homeTeam?.name ?? 'offen'} – ${match.awayTeam?.name ?? 'offen'}${score}`;
+      return join([match.tournament?.name, match.label, teams]) + (when ? ` (${when})` : '');
+    },
+  },
 };
 
 /** Entries whose title contains the given entry: uid → [dependent uid, relation field]. */
@@ -117,10 +144,20 @@ const DEPENDENTS = {
   'api::match.match': [['api::video.video', 'match']],
   'api::video.video': [['api::poll-option.poll-option', 'video']],
   'api::poll.poll': [['api::poll-option.poll-option', 'poll']],
+  'api::tournament.tournament': [
+    ['api::tournament-team.tournament-team', 'tournament'],
+    ['api::tournament-stage.tournament-stage', 'tournament'],
+    ['api::tournament-group.tournament-group', 'tournament'],
+    ['api::tournament-match.tournament-match', 'tournament'],
+  ],
+  'api::tournament-team.tournament-team': [
+    ['api::tournament-match.tournament-match', 'homeTeam'],
+    ['api::tournament-match.tournament-match', 'awayTeam'],
+  ],
 };
 
-/** UIDs with an `adminTitle` field (season only cascades: its key is readable as is). */
-const TITLED = Object.keys(TYPES).filter((uid) => uid !== 'api::season.season');
+/** UIDs with an `adminTitle` field (season and tournament only cascade: their key and name are readable as is). */
+const TITLED = Object.keys(TYPES).filter((uid) => uid !== 'api::season.season' && uid !== 'api::tournament.tournament');
 
 /** Recomputes the titles of the given entries (and, with `cascade`, of the entries that show them). */
 async function refresh(strapi, uid, documentIds, { cascade = true } = {}) {

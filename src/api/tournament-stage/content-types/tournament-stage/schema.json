@@ -1,0 +1,69 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_stages",
+  "info": {
+    "singularName": "tournament-stage",
+    "pluralName": "tournament-stages",
+    "displayName": "Turnier-Stufe",
+    "description": "Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. \"Weiter je Gruppe\" und \"beste Nächstplatzierte\" gelten für die Gruppenphase. Die Auslosung (draw) steht bei der ersten Stufe."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "order": {
+      "type": "integer",
+      "default": 1,
+      "min": 1
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": [
+        "groups",
+        "knockout"
+      ],
+      "default": "groups",
+      "required": true
+    },
+    "groupCount": {
+      "type": "integer",
+      "default": 1,
+      "min": 1
+    },
+    "doubleRoundRobin": {
+      "type": "boolean",
+      "default": false
+    },
+    "advancePerGroup": {
+      "type": "integer",
+      "default": 2,
+      "min": 0
+    },
+    "advanceBest": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "thirdPlace": {
+      "type": "boolean",
+      "default": false
+    },
+    "draw": {
+      "type": "json"
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

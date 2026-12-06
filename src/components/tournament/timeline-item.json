@@ -1,0 +1,21 @@
+{
+  "collectionName": "components_tournament_timeline_items",
+  "info": {
+    "displayName": "Ablauf-Punkt",
+    "icon": "clock",
+    "description": "Ein Punkt im Ablauf des Turniertags (z. B. 09:30 Gruppenphase)."
+  },
+  "options": {},
+  "attributes": {
+    "time": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "text": {
+      "type": "string"
+    }
+  }
+}

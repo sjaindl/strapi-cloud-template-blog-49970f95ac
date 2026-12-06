@@ -1,0 +1,117 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournaments",
+  "info": {
+    "singularName": "tournament",
+    "pluralName": "tournaments",
+    "displayName": "Turnier",
+    "description": "Turniere des Turnierplaners (spielplan.hvtdpstainz.at). Im Status \"Entwurf\" ist ein Turnier nicht öffentlich. Wertung, Tiebreaker und Ereignistypen kommen beim Anlegen aus der Vorlage der Sportart."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "sport": {
+      "type": "enumeration",
+      "enum": [
+        "football",
+        "darts",
+        "boccia",
+        "other"
+      ],
+      "default": "football",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "draft",
+        "registration",
+        "drawn",
+        "running",
+        "finished"
+      ],
+      "default": "draft",
+      "required": true
+    },
+    "date": {
+      "type": "date"
+    },
+    "startTime": {
+      "type": "time"
+    },
+    "venue": {
+      "type": "string"
+    },
+    "lead": {
+      "type": "text"
+    },
+    "description": {
+      "type": "richtext"
+    },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "livestreamUrl": {
+      "type": "string"
+    },
+    "fields": {
+      "type": "json"
+    },
+    "matchDuration": {
+      "type": "integer",
+      "default": 10,
+      "min": 1
+    },
+    "breakDuration": {
+      "type": "integer",
+      "default": 2,
+      "min": 0
+    },
+    "usePots": {
+      "type": "boolean",
+      "default": true
+    },
+    "scoring": {
+      "type": "component",
+      "repeatable": false,
+      "component": "tournament.scoring"
+    },
+    "tiebreakers": {
+      "type": "json"
+    },
+    "eventTypes": {
+      "type": "component",
+      "repeatable": true,
+      "component": "tournament.event-type"
+    },
+    "timeline": {
+      "type": "component",
+      "repeatable": true,
+      "component": "tournament.timeline-item"
+    },
+    "clubEvent": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::club-event.club-event"
+    },
+    "seed": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

@@ -1,6 +1,7 @@
 'use strict';
 const bootstrap = require("./bootstrap");
 const adminTitles = require('./admin-titles');
+const tournament = require('./utils/tournament/middleware');
 
 /** "4. Boccia Turnier" → "4-boccia-turnier" (characters other than a-z/0-9 become "-", as in the old gallery links). */
 const albumSlug = (name) =>
@@ -45,6 +46,9 @@ module.exports = {
       }
       return next();
     });
+
+    // Turnierplaner: sport templates, KO advancement and the live stream after every change.
+    strapi.documents.use(tournament.middleware(strapi));
 
     // Readable titles for relations in the admin (matches, videos, voting options, …).
     strapi.documents.use(adminTitles.middleware(strapi));

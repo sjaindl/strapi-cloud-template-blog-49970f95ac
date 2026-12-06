@@ -1,0 +1,44 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_groups",
+  "info": {
+    "singularName": "tournament-group",
+    "pluralName": "tournament-groups",
+    "displayName": "Turnier-Gruppe",
+    "description": "Gruppen der Gruppenphase, beim Bestätigen der Auslosung erzeugt."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "stage": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-stage.tournament-stage"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "order": {
+      "type": "integer",
+      "default": 0
+    },
+    "teams": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::tournament-team.tournament-team",
+      "inversedBy": "groups"
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}
