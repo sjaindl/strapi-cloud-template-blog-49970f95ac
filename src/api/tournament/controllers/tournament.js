@@ -6,7 +6,7 @@
  * Public: the tournament list and single entries hide drafts; `live` returns everything the Turnierplaner shows
  * in one snapshot (tables, KO bracket, statistics computed on the fly, cached until the next change) and `stream`
  * tells open pages about changes via Server-Sent Events.
- * Turnier-Admin role: `admin` (snapshot with the full draw and team contacts), the draw, the schedule and the
+ * Turnier-Admin role: `overview` (the list with team and match counts), `admin` (snapshot with the full draw and team contacts), the draw, the schedule and the
  * import of the registrations of the linked event.
  */
 
@@ -125,6 +125,11 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
       if (!data) throw new repository.TournamentError('Turnier nicht gefunden.', 404);
       return repository.snapshot(data, { admin: true });
     });
+  },
+
+  /** GET /api/tournaments/overview — all tournaments (drafts too) with their team and match counts. */
+  async overview(ctx) {
+    ctx.body = { data: await repository.overview(strapi) };
   },
 
   /** GET /api/tournaments/presets — the sport templates and the available tiebreakers for the admin wizard. */

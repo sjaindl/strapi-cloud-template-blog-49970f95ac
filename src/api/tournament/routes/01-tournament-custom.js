@@ -9,6 +9,7 @@ const route = (method, path, handler, config = {}) => ({ method, path, handler: 
 module.exports = {
   routes: [
     route('GET', '/tournaments/presets', 'presets'),
+    route('GET', '/tournaments/overview', 'overview'),
     route('GET', '/tournaments/:slug/live', 'live', { auth: false }),
     route('GET', '/tournaments/:slug/stream', 'stream', { auth: false }),
     route('GET', '/tournaments/:documentId/admin', 'admin'),

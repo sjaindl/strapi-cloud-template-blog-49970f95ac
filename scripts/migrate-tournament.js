@@ -18,7 +18,7 @@ const CRUD = ['find', 'findOne', 'create', 'update', 'delete'];
 
 const ACTIONS = [
   ...CRUD.map((action) => `api::tournament.tournament.${action}`),
-  ...['admin', 'presets', 'drawStart', 'drawNext', 'drawUndo', 'drawSwap', 'drawConfirm', 'drawReset', 'reschedule', 'importRegistrations'].map(
+  ...['admin', 'overview', 'presets', 'drawStart', 'drawNext', 'drawUndo', 'drawSwap', 'drawConfirm', 'drawReset', 'reschedule', 'importRegistrations'].map(
     (action) => `api::tournament.tournament.${action}`
   ),
   ...['tournament-team', 'tournament-stage', 'tournament-group', 'tournament-match'].flatMap((name) => CRUD.map((action) => `api::${name}.${name}.${action}`)),

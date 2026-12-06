@@ -551,6 +551,27 @@ async function clock(strapi, matchId, action) {
   return strapi.documents(UID.match).update({ documentId: matchId, data });
 }
 
+/** The tournaments for the admin list (drafts too), newest first, with the number of teams and matches. */
+async function overview(strapi) {
+  const tournaments = await strapi.documents(UID.tournament).findMany({
+    fields: ['slug', 'name', 'sport', 'status', 'date', 'venue'],
+    sort: ['date:desc', 'id:desc'],
+    limit: -1,
+  });
+  const count = (uid, documentId, where = {}) => strapi.db.query(uid).count({ where: { tournament: { documentId }, ...where } });
+  return Promise.all(
+    tournaments.map(async ({ documentId, slug, name, sport, status, date, venue }) => {
+      const [teams, matches, finished, live] = await Promise.all([
+        count(UID.team, documentId),
+        count(UID.match, documentId),
+        count(UID.match, documentId, { status: 'finished' }),
+        count(UID.match, documentId, { status: 'live' }),
+      ]);
+      return { documentId, slug, name, sport, status, date, venue, teams, matches, finished, live };
+    })
+  );
+}
+
 /** Fills in the sport's template and a seed for "Los" when a tournament is created without them. */
 function applyDefaults(data) {
   const template = preset(data.sport ?? 'football');
@@ -581,6 +602,7 @@ module.exports = {
   load,
   loadById,
   snapshot,
+  overview,
   advance,
   isAdvancing,
   startDraw,

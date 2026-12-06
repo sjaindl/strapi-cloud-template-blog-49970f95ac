@@ -473,7 +473,7 @@ in `src/utils/tournament` (unit tests: `npm test`). The website app is built in 
 2. Permissions: `scripts/migrate-to-strapi.sh tournament` from the hvtdp repo (or
    `NODE_ENV=production node scripts/migrate-tournament.js` with pm2 stopped). It grants the Public role
    `find`/`findOne` on tournaments and creates the role **Turnier-Admin** with all tournament actions. Safe to re-run;
-   run it again after new tournament actions are added.
+   run it again after new tournament actions are added. (Admin app: `overview` was added for the tournament list.)
 3. CORS: if `.env` sets `CORS_ORIGINS`, add `https://spielplan.hvtdpstainz.at,https://spielplan-admin.hvtdpstainz.at`
    (the defaults in `config/middlewares.js` already contain them), then restart.
 4. Admin accounts: Strapi admin → Content Manager → User → *Create new entry*: username, e-mail, password,
