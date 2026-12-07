@@ -478,6 +478,15 @@ in `src/utils/tournament` (unit tests: `npm test`). The website app is built in 
    (the defaults in `config/middlewares.js` already contain them), then restart.
 4. Admin accounts: Strapi admin → Content Manager → User → *Create new entry*: username, e-mail, password,
    **confirmed** on, role **Turnier-Admin**. They log in on spielplan-admin.hvtdpstainz.at, not in the Strapi admin.
+5. Datenschutz: the draft in `scripts/migrate-legal.js` covers the Turnierplaner (section "Turnierplaner", the two
+   subdomains under hosting, its local storage, YouTube livestreams). If the page was not edited in the admin since
+   the last run: `NODE_ENV=production node scripts/migrate-legal.js --force true` with pm2 stopped (this also rewrites
+   the Impressum from its draft and the board). Otherwise copy those passages into "Rechtliches" → Datenschutz by hand.
+
+**Club website.** The Hallenturnier and event pages show a button to the tournament ("Live-Spielplan" while it runs,
+"Ergebnisse" up to 30 days after it): an event page finds the tournaments linked to its club event (*Veranstaltung* in
+the admin's Basisdaten), the Hallenturnier page those whose slug starts with `hallenturnier`. Drafts never get a
+button. "Turnierplaner" is also in the club site's menu (Mehr → Verein) and footer.
 
 **Live stream (SSE).** `GET /api/tournaments/:slug/stream` stays open and sends `event: update` after every change
 plus a comment every 20 s. The response header `X-Accel-Buffering: no` switches off nginx buffering, and the
