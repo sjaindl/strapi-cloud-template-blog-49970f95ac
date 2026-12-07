@@ -427,7 +427,9 @@ Cost settings (the bot is public, every question costs money):
   rejects non-default sampling values), `maxTokens` 1024.
 - Tool Agent `maxIterations` 3, buffer memory `k` 3; the system message asks for concise answers, only the tools
   needed, and `saison` for matches/table/scorers.
-- Rate limit in the chatflow's configuration: 10 messages per 60 s.
+- Rate limit in the chatflow's configuration: 10 messages per 60 s, per visitor IP. Needs `TRUST_PROXY=1` in
+  `/opt/chatbot/.env` (only nginx in front) — with Flowise's default every client could fake its IP in
+  `X-Forwarded-For` and bypass the limit.
 - **OpenRouter:** a monthly credit limit on the API key Flowise uses; *Activity* shows tokens and cost per request.
 - **LangSmith** (chatflow → Analyse Chatflow, project "HVTDP Flowise"): traces of every LLM call with token counts and
   tool outputs — the place to see why a question was expensive.
