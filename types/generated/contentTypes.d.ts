@@ -718,6 +718,37 @@ export interface ApiBoardMemberBoardMember extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiCalendarCalendar extends Struct.SingleTypeSchema {
+  collectionName: 'calendars';
+  info: {
+    description: 'Kalender "Termine" auf der Startseite. Ausgeschaltet ist er auf der Website nicht zu sehen (nach sp\u00E4testens einer Minute). Die Termine selbst kommen aus Spielen, Veranstaltungen, Hallenturnier, Turnieren und "Termin".';
+    displayName: 'Kalender';
+    pluralName: 'calendars';
+    singularName: 'calendar';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    active: Schema.Attribute.Boolean &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<true>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::calendar.calendar'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -1982,6 +2013,42 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiTerminTermin extends Struct.CollectionTypeSchema {
+  collectionName: 'termine';
+  info: {
+    description: 'Weitere Vereinstermine f\u00FCr den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, \u2026). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin.';
+    displayName: 'Termin';
+    pluralName: 'termine';
+    singularName: 'termin';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.Date & Schema.Attribute.Required;
+    description: Schema.Attribute.Text;
+    endDate: Schema.Attribute.Date;
+    link: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::termin.termin'
+    > &
+      Schema.Attribute.Private;
+    location: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    startTime: Schema.Attribute.Time;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiTournamentCanteenBookingTournamentCanteenBooking
   extends Struct.CollectionTypeSchema {
   collectionName: 'tournament_canteen_bookings';
@@ -3055,6 +3122,7 @@ declare module '@strapi/strapi' {
       'api::article.article': ApiArticleArticle;
       'api::author.author': ApiAuthorAuthor;
       'api::board-member.board-member': ApiBoardMemberBoardMember;
+      'api::calendar.calendar': ApiCalendarCalendar;
       'api::category.category': ApiCategoryCategory;
       'api::club-event-registration.club-event-registration': ApiClubEventRegistrationClubEventRegistration;
       'api::club-event.club-event': ApiClubEventClubEvent;
@@ -3083,6 +3151,7 @@ declare module '@strapi/strapi' {
       'api::story.story': ApiStoryStory;
       'api::team-page.team-page': ApiTeamPageTeamPage;
       'api::team.team': ApiTeamTeam;
+      'api::termin.termin': ApiTerminTermin;
       'api::tournament-canteen-booking.tournament-canteen-booking': ApiTournamentCanteenBookingTournamentCanteenBooking;
       'api::tournament-drink.tournament-drink': ApiTournamentDrinkTournamentDrink;
       'api::tournament-group.tournament-group': ApiTournamentGroupTournamentGroup;

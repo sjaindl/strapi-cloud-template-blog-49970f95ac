@@ -509,6 +509,22 @@ static site with the same files), issue Let's Encrypt for both, and upload the c
 `dist/turnier/browser/` into the document root. The app uses hash routing, so no rewrite rules are needed; it shows
 the admin only on the `spielplan-admin` host.
 
+## 5f. Termine (calendar on the home page)
+
+The home page shows a calendar of the club's dates. `GET /api/calendar` (public route, `src/api/calendar`, merge
+rules in `src/utils/calendar.js`, unit tests: `npm test`) collects them from three months back on: matches, active
+*Veranstaltungen* (club events), the Hallenturnier and the Turnierplaner's tournaments (not drafts). A date that
+several types describe appears once (e.g. a tournament of a club event on the same day). Everything else goes into
+the content type **Termin** (title, date, optional time, end date, place, text, link such as `/membership` or a full
+URL). It needs no Public permission: only the calendar route reads it.
+The single type **Kalender** switches the widget off (`active`; without an entry it is on): the route then returns
+an empty list, and the website hides the widget.
+
+1. Deploy the Strapi version as usual (`git pull`, `npm ci`, `npm run build`, `pm2 restart strapi-hvtdp`); the
+   `termine` table is created on start.
+2. Check: `curl https://cms.hvtdpstainz.at/api/calendar` returns a JSON array (cached for a minute).
+3. Then deploy the website.
+
 ## 6. Backups
 
 `scripts/backup.sh` backs up the database (`mysqldump`, credentials from `.env`) to `~/backups/db/` and takes a

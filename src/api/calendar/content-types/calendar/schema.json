@@ -1,0 +1,21 @@
+{
+  "kind": "singleType",
+  "collectionName": "calendars",
+  "info": {
+    "singularName": "calendar",
+    "pluralName": "calendars",
+    "displayName": "Kalender",
+    "description": "Kalender \"Termine\" auf der Startseite. Ausgeschaltet ist er auf der Website nicht zu sehen (nach spätestens einer Minute). Die Termine selbst kommen aus Spielen, Veranstaltungen, Hallenturnier, Turnieren und \"Termin\"."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "required": true
+    }
+  }
+}
