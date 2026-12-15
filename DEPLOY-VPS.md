@@ -474,12 +474,16 @@ in `src/utils/tournament` (unit tests: `npm test`). The website app is built in 
    tables are created on start.
 2. Permissions: `scripts/migrate-to-strapi.sh tournament` from the hvtdp repo (or
    `NODE_ENV=production node scripts/migrate-tournament.js` with pm2 stopped). It grants the Public role
-   `find`/`findOne` on tournaments and creates the role **Turnier-Admin** with all tournament actions. Safe to re-run;
-   run it again after new tournament actions are added. (Admin app: `overview` was added for the tournament list.)
+   `find`/`findOne` on tournaments and creates the role **Turnier-Admin** with all tournament actions and the role
+   **Kantine** (only the Kantinenwertung: drinks, bookings, storno). Safe to re-run; run it again after new tournament
+   actions are added. (Admin app: `overview` was added for the tournament list; the Kantinenwertung added
+   `canteenOverview`, `canteen`, `canteenBook`, `canteenStorno` and the `tournament-drink` actions.)
 3. CORS: if `.env` sets `CORS_ORIGINS`, add `https://spielplan.hvtdpstainz.at,https://spielplan-admin.hvtdpstainz.at`
    (the defaults in `config/middlewares.js` already contain them), then restart.
 4. Admin accounts: Strapi admin → Content Manager → User → *Create new entry*: username, e-mail, password,
    **confirmed** on, role **Turnier-Admin**. They log in on spielplan-admin.hvtdpstainz.at, not in the Strapi admin.
+   Canteen staff get the role **Kantine** instead: after login they only see the Kantinenwertung of the tournaments
+   that have it switched on (Basisdaten → Kantinenwertung).
 5. Datenschutz: the draft in `scripts/migrate-legal.js` covers the Turnierplaner (section "Turnierplaner", the two
    subdomains under hosting, its local storage, YouTube livestreams). If the page was not edited in the admin since
    the last run: `NODE_ENV=production node scripts/migrate-legal.js --force true` with pm2 stopped (this also rewrites

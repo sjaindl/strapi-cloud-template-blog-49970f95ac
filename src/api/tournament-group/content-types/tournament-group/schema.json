@@ -30,6 +30,9 @@
       "type": "integer",
       "default": 0
     },
+    "sources": {
+      "type": "json"
+    },
     "teams": {
       "type": "relation",
       "relation": "manyToMany",

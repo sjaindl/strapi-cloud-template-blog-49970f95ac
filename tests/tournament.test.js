@@ -6,10 +6,11 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { outcome, rankTeams, rankBest, computeStats } = require('../src/utils/tournament/standings');
-const { draw, roundRobin, knockout, groupStageEntrants, sourceLabel, bracketOrder } = require('../src/utils/tournament/structure');
+const { draw, swapLots, crossGroups, roundRobin, knockout, groupRankBlocks, groupStageEntrants, sourceLabel, bracketOrder } = require('../src/utils/tournament/structure');
 const { schedule, viennaTime } = require('../src/utils/tournament/schedule');
 const { buildPlan } = require('../src/utils/tournament/plan');
 const { resolve } = require('../src/utils/tournament/advance');
+const { canteenTable, publicCanteen } = require('../src/utils/tournament/canteen');
 
 /** Deterministic rng for tests. */
 const seeded = (seed = 1) => () => {
@@ -134,6 +135,33 @@ describe('roundRobin', () => {
   });
 });
 
+describe('swapLots', () => {
+  const sequence = () => [
+    { team: 'a', group: 0 },
+    { team: 'b', group: 1 },
+    { team: 'c', group: 0 },
+    { team: 'd', group: 1 },
+  ];
+  const teamsOf = (lots, group) => lots.filter((lot) => lot.group === group).map((lot) => lot.team);
+
+  it('moves two teams into the group and place of the other', () => {
+    const lots = sequence();
+    assert.equal(swapLots(lots, 'a', 'd'), true);
+    assert.deepEqual([teamsOf(lots, 0), teamsOf(lots, 1)], [['d', 'c'], ['b', 'a']]);
+  });
+
+  it('changes the order within a group (it sets the pairings)', () => {
+    const lots = sequence();
+    swapLots(lots, 'a', 'c');
+    assert.deepEqual(teamsOf(lots, 0), ['c', 'a']);
+    assert.deepEqual(roundRobin(teamsOf(lots, 0))[0][0], ['c', 'a']);
+  });
+
+  it('refuses a team that is not drawn', () => {
+    assert.equal(swapLots(sequence(), 'a', 'x'), false);
+  });
+});
+
 describe('knockout', () => {
   const teams = (n) => Array.from({ length: n }, (_, i) => ({ type: 'team', team: `t${i + 1}` }));
 
@@ -162,6 +190,70 @@ describe('knockout', () => {
       const groups = [match.homeSource, match.awaySource].filter((source) => source.type === 'group').map((source) => source.group);
       assert.equal(new Set(groups).size, groups.length, `${match.label}: ${JSON.stringify(groups)}`);
     }
+  });
+
+  it('plays out the selected places with the losers of each round', () => {
+    const matches = knockout(teams(8), { placeUntil: 8 });
+    assert.deepEqual(
+      matches.map((match) => match.label),
+      [
+        'Viertelfinale 1', 'Viertelfinale 2', 'Viertelfinale 3', 'Viertelfinale 4',
+        'Platzierung 5–8 1', 'Platzierung 5–8 2', 'Halbfinale 1', 'Halbfinale 2',
+        'Spiel um Platz 7', 'Spiel um Platz 5', 'Spiel um Platz 3', 'Finale',
+      ]
+    );
+    const byKey = new Map(matches.map((match) => [match.key, match]));
+    assert.deepEqual(byKey.get('KO-P5-1-1').homeSource, { type: 'loser', key: 'KO-1-1' });
+    assert.deepEqual(byKey.get('KO-P7').homeSource, { type: 'loser', key: 'KO-P5-1-1' });
+    assert.equal(byKey.get('KO-P5').place, 5);
+    assert.equal(byKey.get('KO-2-1').place, null);
+    // Every source is played before the match that needs it.
+    const index = new Map(matches.map((match, i) => [match.key, i]));
+    for (const match of matches) {
+      for (const source of [match.homeSource, match.awaySource].filter((entry) => entry.key)) {
+        assert.ok(index.get(source.key) < index.get(match.key), `${match.key} before ${source.key}`);
+      }
+    }
+  });
+
+  it('plays out the places only down to the chosen one', () => {
+    const labels = knockout(teams(8), { placeUntil: 6 }).map((match) => match.roundName);
+    assert.ok(labels.includes('Spiel um Platz 5'));
+    assert.ok(!labels.includes('Spiel um Platz 7'));
+    assert.equal(labels.filter((name) => name === 'Platzierung 5–8').length, 2);
+    assert.ok(!knockout(teams(8), { placeUntil: 4 }).some((match) => match.place > 3));
+    assert.equal(knockout(teams(8)).length, 7);
+    assert.equal(knockout(teams(8), { thirdPlace: true }).at(-2).key, 'KO-P3');
+  });
+
+  it('lets the two losers of a field with byes play for their place directly', () => {
+    const matches = knockout(teams(6), { placeUntil: 6 });
+    const fifth = matches.filter((match) => match.place === 5);
+    assert.deepEqual(fifth.map((match) => match.label), ['Spiel um Platz 5']);
+  });
+
+  it('plays out the places of the teams that are out after the groups', () => {
+    const groups = ['Gruppe A', 'Gruppe B'].map((name) => ({ name, teams: ['a', 'b', 'c', 'd'] }));
+    const entrants = groupStageEntrants(['Gruppe A', 'Gruppe B'], 2);
+    const blocks = groupRankBlocks(groups, 2, 0, entrants.length);
+    assert.deepEqual(blocks.map((block) => block.base), [5, 7]);
+    const matches = knockout(entrants, { placeUntil: 8, blocks });
+    const fifth = matches.find((match) => match.label === 'Spiel um Platz 5');
+    assert.deepEqual(fifth.homeSource, { type: 'group', group: 'Gruppe A', rank: 3 });
+    assert.deepEqual(fifth.awaySource, { type: 'group', group: 'Gruppe B', rank: 3 });
+    assert.equal(fifth.round, 1);
+    assert.ok(matches.some((match) => match.label === 'Spiel um Platz 7'));
+    assert.equal(matches.at(-1).label, 'Finale');
+
+    const four = ['A', 'B', 'C', 'D'].map((letter) => ({ name: `Gruppe ${letter}`, teams: ['a', 'b', 'c'] }));
+    const koEntrants = groupStageEntrants(four.map((group) => group.name), 2).length;
+    const thirds = knockout(groupStageEntrants(four.map((group) => group.name), 2), {
+      placeUntil: 12,
+      blocks: groupRankBlocks(four, 2, 0, koEntrants),
+    }).filter((match) => match.place >= 9);
+    assert.deepEqual(thirds.map((match) => match.label), ['Platzierung 9–12 1', 'Platzierung 9–12 2', 'Spiel um Platz 11', 'Spiel um Platz 9']);
+    // With "best thirds" the rank is split: no games by group rank.
+    assert.deepEqual(groupRankBlocks(groups, 2, 1, 5), []);
   });
 
   it('labels placeholders', () => {
@@ -200,6 +292,31 @@ describe('schedule', () => {
     ];
     const slots = schedule(matches, { fields: ['Feld 1'], start: new Date(0) });
     assert.deepEqual(['m1', 'm2', 'm3'].map((key) => slots.get(key).slot), [0, 2, 1]);
+  });
+
+  it('keeps the field and the teams of a longer match for as many slots as it needs', () => {
+    const matches = [
+      { key: 'final', homeTeam: 'a', awayTeam: 'b', duration: 20 },
+      { key: 'm2', homeTeam: 'c', awayTeam: 'd' },
+      { key: 'm3', homeTeam: 'e', awayTeam: 'f' },
+      { key: 'm4', homeTeam: 'a', awayTeam: 'c' },
+    ];
+    const slots = schedule(matches, { fields: ['Feld 1', 'Feld 2'], start: new Date(0), matchMinutes: 10, breakMinutes: 2 });
+    // 20 + 2 minutes need two slots of 12: Feld 1 is busy in slots 0 and 1.
+    assert.deepEqual([slots.get('final').field, slots.get('final').slot], ['Feld 1', 0]);
+    assert.deepEqual([slots.get('m2').field, slots.get('m2').slot], ['Feld 2', 0]);
+    assert.deepEqual([slots.get('m3').field, slots.get('m3').slot], ['Feld 2', 1]);
+    // Team a plays again only after the final has ended.
+    assert.equal(slots.get('m4').slot, 2);
+  });
+
+  it('adds the half-time break to every slot', () => {
+    const matches = [
+      { key: 'm1', homeTeam: 'a', awayTeam: 'b' },
+      { key: 'm2', homeTeam: 'c', awayTeam: 'd' },
+    ];
+    const slots = schedule(matches, { fields: ['Feld 1'], start: new Date(0), matchMinutes: 10, halftimeMinutes: 3, breakMinutes: 2 });
+    assert.equal(slots.get('m2').scheduledAt, new Date(15 * 60 * 1000).toISOString());
   });
 
   it('converts Vienna local time to UTC (winter and summer time)', () => {
@@ -323,3 +440,157 @@ describe('computeStats', () => {
     );
   });
 });
+
+describe('placement games in a plan', () => {
+  it('fills the games of the group thirds and fourths and of the semi-final losers', () => {
+    const teams = Array.from({ length: 8 }, (_, i) => ({ id: `t${i + 1}` }));
+    const stages = [
+      { id: 's1', type: 'groups', groupCount: 2, advancePerGroup: 2, advanceBest: 0 },
+      { id: 's2', type: 'knockout', placeUntil: 8 },
+    ];
+    const plan = buildPlan(stages, draw(teams, 2, { rng: seeded(3) }));
+    const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
+    const matches = plan.matches.map((match) => ({ ...match, status: 'scheduled' }));
+    const ko = matches.filter((match) => match.stage === 's2');
+    assert.deepEqual(ko.map((match) => match.label), ['Spiel um Platz 7', 'Spiel um Platz 5', 'Halbfinale 1', 'Halbfinale 2', 'Spiel um Platz 3', 'Finale']);
+    assert.equal(ko.find((match) => match.label === 'Spiel um Platz 5').deps.length, 12);
+
+    for (const match of matches.filter((entry) => entry.stage === 's1')) {
+      Object.assign(match, { status: 'finished', homeScore: 2, awayScore: 1 });
+    }
+    resolve({ scoring: {}, tiebreakers: ['diff', 'scored'], eventTypes: [], seed: 'x' }, groups, matches);
+    const fifth = matches.find((match) => match.label === 'Spiel um Platz 5');
+    assert.ok(fifth.homeTeam && fifth.awayTeam);
+    assert.notEqual(fifth.homeTeam, fifth.awayTeam);
+
+    const semis = matches.filter((match) => match.roundName === 'Halbfinale');
+    semis.forEach((match) => Object.assign(match, { status: 'finished', homeScore: 1, awayScore: 0 }));
+    resolve({ scoring: {}, tiebreakers: ['diff'], eventTypes: [], seed: 'x' }, groups, matches);
+    const third = matches.find((match) => match.label === 'Spiel um Platz 3');
+    assert.deepEqual([third.homeTeam, third.awayTeam], semis.map((match) => match.awayTeam));
+    // The whole plan can be scheduled.
+    const slots = schedule(plan.matches, { fields: ['Feld 1', 'Feld 2'], start: new Date(0) });
+    assert.equal(slots.size, plan.matches.length);
+  });
+});
+
+describe('two group stages', () => {
+  it('deals the qualified teams snake-wise and keeps teams of one group apart', () => {
+    const two = crossGroups(groupStageEntrants(['Gruppe A', 'Gruppe B'], 2), 2);
+    assert.deepEqual(
+      two.map((group) => group.map((entry) => `${entry.rank}${entry.group.slice(-1)}`)),
+      [['1A', '2B'], ['1B', '2A']]
+    );
+    const three = crossGroups(groupStageEntrants(['Gruppe A', 'Gruppe B', 'Gruppe C'], 2), 2);
+    for (const group of three) {
+      const names = group.map((entry) => entry.group);
+      assert.equal(new Set(names).size, names.length, JSON.stringify(group));
+    }
+    assert.equal(three.flat().length, 6);
+  });
+
+  const stages = [
+    { id: 's1', name: 'Vorrunde', type: 'groups', groupCount: 2, advancePerGroup: 2, advanceBest: 0 },
+    { id: 's2', name: 'Zwischenrunde', type: 'groups', groupCount: 2, advancePerGroup: 1, advanceBest: 0 },
+    { id: 's3', name: 'KO-Phase', type: 'knockout', placeUntil: 4 },
+  ];
+  const teams = Array.from({ length: 8 }, (_, i) => ({ id: `t${i + 1}` }));
+  const tournament = { scoring: {}, tiebreakers: ['diff', 'scored'], eventTypes: [], seed: 'x' };
+  const setup = () => {
+    const plan = buildPlan(stages, draw(teams, 2, { rng: seeded(5) }));
+    const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
+    const matches = plan.matches.map((match) => ({ ...match, status: 'scheduled' }));
+    return { plan, groups, matches };
+  };
+  const finish = (matches, stage) => {
+    for (const match of matches.filter((entry) => entry.stage === stage)) {
+      Object.assign(match, { status: 'finished', homeScore: 2, awayScore: 1 });
+    }
+  };
+
+  it('plans the second stage with places as placeholders and unique names and keys', () => {
+    const { plan } = setup();
+    assert.deepEqual(plan.groups.map((group) => group.name), ['Gruppe A', 'Gruppe B', 'Gruppe C', 'Gruppe D']);
+    assert.deepEqual(plan.groups[2].sources, [
+      { type: 'group', group: 'Gruppe A', rank: 1 },
+      { type: 'group', group: 'Gruppe B', rank: 2 },
+    ]);
+    assert.equal(new Set(plan.matches.map((match) => match.key)).size, plan.matches.length);
+    const second = plan.matches.filter((match) => match.stage === 's2');
+    assert.equal(second.length, 2);
+    assert.ok(second.every((match) => match.deps.length === 12 && match.homeSource && !match.homeTeam));
+    const ko = plan.matches.filter((match) => match.stage === 's3');
+    assert.deepEqual(ko.map((match) => match.label), ['Spiel um Platz 3', 'Finale']);
+    assert.deepEqual(ko[1].homeSource, { type: 'group', group: 'Gruppe C', rank: 1 });
+    const slots = schedule(plan.matches, { fields: ['Feld 1', 'Feld 2'], start: new Date(0) });
+    assert.equal(slots.size, plan.matches.length);
+    assert.ok(Math.min(...second.map((match) => slots.get(match.key).slot)) > Math.max(...plan.matches.filter((m) => m.stage === 's1').map((m) => slots.get(m.key).slot)));
+  });
+
+  it('places the teams of the second stage once the first is decided, then the KO', () => {
+    const { groups, matches } = setup();
+    let result = resolve(tournament, groups, matches);
+    const open = result.tables.find((table) => table.group === 'Gruppe C');
+    assert.deepEqual([open.rows, open.complete, open.sources.length], [[], false, 2]);
+    assert.deepEqual(result.groupUpdates, []);
+
+    finish(matches, 's1');
+    result = resolve(tournament, groups, matches);
+    const winnerA = result.tables.find((table) => table.group === 'Gruppe A').rows[0].team;
+    const c = result.tables.find((table) => table.group === 'Gruppe C');
+    assert.equal(c.rows.length, 2);
+    assert.equal(c.sources, undefined);
+    assert.equal(result.groupUpdates.find((update) => update.id === 'Gruppe C').teams[0], winnerA);
+    const secondStage = matches.filter((match) => match.stage === 's2');
+    assert.ok(secondStage.every((match) => match.homeTeam && match.awayTeam));
+
+    finish(matches, 's2');
+    resolve(tournament, groups.map((group) => ({ ...group, teams: group.sources ? [] : group.teams })), matches);
+    const final = matches.find((match) => match.label === 'Finale');
+    assert.ok(final.homeTeam && final.awayTeam && final.homeTeam !== final.awayTeam);
+  });
+
+  it('supports two group stages without KO, and refuses other combinations', () => {
+    const plan = buildPlan(stages.slice(0, 2).map((stage, i) => (i ? { ...stage, groupCount: 1, name: 'Finalrunde' } : stage)), draw(teams, 2, { rng: seeded(2) }));
+    assert.equal(plan.groups.at(-1).name, 'Finalrunde');
+    assert.equal(plan.groups.at(-1).sources.length, 4);
+    assert.throws(() => buildPlan([{ id: 'k', type: 'knockout' }, { id: 'g', type: 'groups' }], []), /Unterstützt/);
+  });
+});
+
+describe('Kantinenwertung', () => {
+  const teams = [
+    { id: 'a', name: 'Alpha' },
+    { id: 'b', name: 'Beta' },
+    { id: 'c', name: 'Gamma' },
+    { id: 'd', name: 'Delta' },
+  ];
+  const bookings = [
+    { team: 'a', quantity: 3, price: '3.50' },
+    { team: 'b', quantity: 2, price: 4.2 },
+    { team: 'b', quantity: 1, price: 2.1 },
+    { team: 'c', quantity: 1, price: 10.5 },
+    { team: 'x', quantity: 9, price: 1 },
+  ];
+
+  it('ranks the teams by total, then by drinks, and shares ranks on a tie', () => {
+    const table = canteenTable(teams, bookings);
+    assert.deepEqual(table, [
+      { team: 'a', total: 10.5, drinks: 3, rank: 1 },
+      { team: 'b', total: 10.5, drinks: 3, rank: 1 },
+      { team: 'c', total: 10.5, drinks: 1, rank: 3 },
+      { team: 'd', total: 0, drinks: 0, rank: 4 },
+    ]);
+  });
+
+  it('shows amounts only when the tournament allows it', () => {
+    const table = canteenTable(teams, bookings);
+    assert.deepEqual(publicCanteen(table, 'amounts').rows[0], { team: 'a', rank: 1, total: 10.5, drinks: 3 });
+    assert.deepEqual(publicCanteen(table, 'ranking').rows[2], { team: 'c', rank: 3 });
+    const bars = publicCanteen(table, 'bars').rows;
+    assert.deepEqual(bars.map((row) => row.share), [1, 1, 1, 0]);
+    assert.ok(bars.every((row) => !('total' in row) && !('drinks' in row)));
+    assert.deepEqual(publicCanteen(canteenTable(teams, []), 'bars').rows.map((row) => row.share), [0, 0, 0, 0]);
+  });
+});
+

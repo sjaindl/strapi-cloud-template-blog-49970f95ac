@@ -82,6 +82,33 @@
       "default": 2,
       "min": 0
     },
+    "halves": {
+      "type": "boolean",
+      "default": false
+    },
+    "halftimeBreak": {
+      "type": "integer",
+      "min": 0,
+      "default": 2
+    },
+    "lastMinuteWarning": {
+      "type": "boolean",
+      "default": false
+    },
+    "canteen": {
+      "type": "boolean",
+      "default": false
+    },
+    "canteenDisplay": {
+      "type": "enumeration",
+      "enum": ["amounts", "ranking", "bars"],
+      "default": "amounts"
+    },
+    "canteenCurrency": {
+      "type": "string",
+      "default": "EUR",
+      "regex": "^[A-Z]{3}$"
+    },
     "usePots": {
       "type": "boolean",
       "default": true

@@ -36,8 +36,8 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
     await handle(ctx, () => repository.removeEvent(strapi, ctx.params.documentId, ctx.params.eventId));
   },
 
-  /** POST /api/tournament-matches/:documentId/clock { action: 'start' | 'pause' | 'reset' } */
+  /** POST /api/tournament-matches/:documentId/clock { action: 'start' | 'pause' | 'reset', at?: seconds (pause) } */
   async clock(ctx) {
-    await handle(ctx, () => repository.clock(strapi, ctx.params.documentId, ctx.request.body?.action));
+    await handle(ctx, () => repository.clock(strapi, ctx.params.documentId, ctx.request.body?.action, ctx.request.body?.at));
   },
 }));

@@ -2,7 +2,8 @@
 
 /**
  * Turnierplaner routes besides the core CRUD (see the controller). `live` and `stream` are public; the others
- * need a login with a role that has the action (Turnier-Admin, set up by scripts/setup-tournament.js).
+ * need a login with a role that has the action (Turnier-Admin; the canteen ones also Kantine — set up by
+ * scripts/migrate-tournament.js).
  */
 const route = (method, path, handler, config = {}) => ({ method, path, handler: `api::tournament.tournament.${handler}`, config });
 
@@ -10,6 +11,7 @@ module.exports = {
   routes: [
     route('GET', '/tournaments/presets', 'presets'),
     route('GET', '/tournaments/overview', 'overview'),
+    route('GET', '/tournaments/canteen', 'canteenOverview'),
     route('GET', '/tournaments/:slug/live', 'live', { auth: false }),
     route('GET', '/tournaments/:slug/stream', 'stream', { auth: false }),
     route('GET', '/tournaments/:documentId/admin', 'admin'),
@@ -21,5 +23,8 @@ module.exports = {
     route('DELETE', '/tournaments/:documentId/draw', 'drawReset'),
     route('POST', '/tournaments/:documentId/schedule', 'reschedule'),
     route('POST', '/tournaments/:documentId/import-registrations', 'importRegistrations'),
+    route('GET', '/tournaments/:documentId/canteen', 'canteen'),
+    route('POST', '/tournaments/:documentId/canteen/bookings', 'canteenBook'),
+    route('DELETE', '/tournaments/:documentId/canteen/bookings/:booking', 'canteenStorno'),
   ],
 };

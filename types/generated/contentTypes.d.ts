@@ -1982,6 +1982,109 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiTournamentCanteenBookingTournamentCanteenBooking
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_canteen_bookings';
+  info: {
+    description: 'Gebuchte Getr\u00E4nke der Kantinenwertung: Team, Getr\u00E4nk, Anzahl und der Preis zum Zeitpunkt der Buchung.';
+    displayName: 'Kantinen-Buchung';
+    pluralName: 'tournament-canteen-bookings';
+    singularName: 'tournament-canteen-booking';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    drink: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-drink.tournament-drink'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-canteen-booking.tournament-canteen-booking'
+    > &
+      Schema.Attribute.Private;
+    price: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    publishedAt: Schema.Attribute.DateTime;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    team: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament-team.tournament-team'
+    >;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTournamentDrinkTournamentDrink
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'tournament_drinks';
+  info: {
+    description: 'Getr\u00E4nke der Kantinenwertung eines Turniers mit Preis (in der W\u00E4hrung des Turniers).';
+    displayName: 'Turnier-Getr\u00E4nk';
+    pluralName: 'tournament-drinks';
+    singularName: 'tournament-drink';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::tournament-drink.tournament-drink'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    order: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    price: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    publishedAt: Schema.Attribute.DateTime;
+    tournament: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::tournament.tournament'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiTournamentGroupTournamentGroup
   extends Struct.CollectionTypeSchema {
   collectionName: 'tournament_groups';
@@ -2008,6 +2111,7 @@ export interface ApiTournamentGroupTournamentGroup
     name: Schema.Attribute.String & Schema.Attribute.Required;
     order: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
     publishedAt: Schema.Attribute.DateTime;
+    sources: Schema.Attribute.JSON;
     stage: Schema.Attribute.Relation<
       'manyToOne',
       'api::tournament-stage.tournament-stage'
@@ -2071,6 +2175,13 @@ export interface ApiTournamentMatchTournamentMatch
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    duration: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
     events: Schema.Attribute.Component<'tournament.event', true>;
     field: Schema.Attribute.String;
     group: Schema.Attribute.Relation<
@@ -2104,6 +2215,13 @@ export interface ApiTournamentMatchTournamentMatch
       'api::tournament-match.tournament-match'
     > &
       Schema.Attribute.Private;
+    place: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      >;
     publishedAt: Schema.Attribute.DateTime;
     round: Schema.Attribute.Integer &
       Schema.Attribute.SetMinMax<
@@ -2198,6 +2316,13 @@ export interface ApiTournamentStageTournamentStage
         number
       > &
       Schema.Attribute.DefaultTo<1>;
+    placeUntil: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
     publishedAt: Schema.Attribute.DateTime;
     thirdPlace: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     tournament: Schema.Attribute.Relation<
@@ -2282,6 +2407,13 @@ export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
         number
       > &
       Schema.Attribute.DefaultTo<2>;
+    canteen: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    canteenCurrency: Schema.Attribute.String &
+      Schema.Attribute.DefaultTo<'EUR'>;
+    canteenDisplay: Schema.Attribute.Enumeration<
+      ['amounts', 'ranking', 'bars']
+    > &
+      Schema.Attribute.DefaultTo<'amounts'>;
     clubEvent: Schema.Attribute.Relation<
       'manyToOne',
       'api::club-event.club-event'
@@ -2293,7 +2425,18 @@ export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
     description: Schema.Attribute.RichText;
     eventTypes: Schema.Attribute.Component<'tournament.event-type', true>;
     fields: Schema.Attribute.JSON;
+    halftimeBreak: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<2>;
+    halves: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     image: Schema.Attribute.Media<'images'>;
+    lastMinuteWarning: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     lead: Schema.Attribute.Text;
     livestreamUrl: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
@@ -2940,6 +3083,8 @@ declare module '@strapi/strapi' {
       'api::story.story': ApiStoryStory;
       'api::team-page.team-page': ApiTeamPageTeamPage;
       'api::team.team': ApiTeamTeam;
+      'api::tournament-canteen-booking.tournament-canteen-booking': ApiTournamentCanteenBookingTournamentCanteenBooking;
+      'api::tournament-drink.tournament-drink': ApiTournamentDrinkTournamentDrink;
       'api::tournament-group.tournament-group': ApiTournamentGroupTournamentGroup;
       'api::tournament-match.tournament-match': ApiTournamentMatchTournamentMatch;
       'api::tournament-stage.tournament-stage': ApiTournamentStageTournamentStage;

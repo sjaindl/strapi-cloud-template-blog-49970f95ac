@@ -1,0 +1,38 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_drinks",
+  "info": {
+    "singularName": "tournament-drink",
+    "pluralName": "tournament-drinks",
+    "displayName": "Turnier-Getränk",
+    "description": "Getränke der Kantinenwertung eines Turniers mit Preis (in der Währung des Turniers)."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "price": {
+      "type": "decimal",
+      "required": true,
+      "min": 0
+    },
+    "order": {
+      "type": "integer",
+      "default": 0
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}
