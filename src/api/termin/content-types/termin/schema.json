@@ -1,0 +1,43 @@
+{
+  "kind": "collectionType",
+  "collectionName": "termine",
+  "info": {
+    "singularName": "termin",
+    "pluralName": "termine",
+    "displayName": "Termin",
+    "description": "Weitere Vereinstermine für den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, …). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "date": {
+      "type": "date",
+      "required": true
+    },
+    "startTime": {
+      "type": "time"
+    },
+    "endDate": {
+      "type": "date"
+    },
+    "location": {
+      "type": "string"
+    },
+    "description": {
+      "type": "text"
+    },
+    "link": {
+      "type": "string"
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

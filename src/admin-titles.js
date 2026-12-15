@@ -110,6 +110,8 @@ const TYPES = {
     populate: { tournament: true },
     title: (stage) => join([stage.tournament?.name, `${stage.order}. ${stage.name}`]),
   },
+  // "Weihnachtsfeier (19.12.2026)"
+  'api::termin.termin': { populate: {}, title: (termin) => withDate(termin.title, termin.date) },
   'api::tournament-drink.tournament-drink': {
     populate: { tournament: true },
     title: (drink) => join([drink.tournament?.name, drink.name]),
