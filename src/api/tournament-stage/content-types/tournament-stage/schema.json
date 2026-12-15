@@ -58,6 +58,10 @@
       "type": "boolean",
       "default": false
     },
+    "placeUntil": {
+      "type": "integer",
+      "min": 0
+    },
     "draw": {
       "type": "json"
     },

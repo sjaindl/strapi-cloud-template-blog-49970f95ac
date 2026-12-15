@@ -2,11 +2,12 @@
 
 /**
  * Time slots and fields for the matches of a tournament. Matches are placed in the given order into slots of
- * `matchMinutes + breakMinutes` with one match per field; a team never plays twice in a slot and, where
- * possible, gets a slot off between two matches. A match is only placed after every match listed in its
- * `deps` (e.g. a quarter-final after the whole group stage).
+ * `matchMinutes + halftimeMinutes + breakMinutes` with one match per field; a longer match (`duration`) keeps
+ * its field and teams for as many slots as it needs. A team never plays twice at once and, where possible,
+ * gets a slot off between two matches. A match is only placed after every match listed in its `deps` has
+ * ended (e.g. a quarter-final after the whole group stage).
  *
- * match: { key, homeTeam, awayTeam, deps: [key] } — unknown teams (KO placeholders) never conflict.
+ * match: { key, homeTeam, awayTeam, deps: [key], duration? } — unknown teams (KO placeholders) never conflict.
  */
 
 /** UTC Date of a local date and time in Europe/Vienna ("2027-01-16", "09:30"). */
@@ -18,45 +19,58 @@ function viennaTime(date, time = '09:00') {
   return new Date(guess.getTime() - (local.getTime() - utc.getTime()));
 }
 
-function schedule(matches, { fields = ['Feld 1'], start, matchMinutes = 10, breakMinutes = 2 }) {
+function schedule(matches, { fields = ['Feld 1'], start, matchMinutes = 10, halftimeMinutes = 0, breakMinutes = 2 }) {
   const fieldNames = fields.length ? fields : ['Feld 1'];
+  // A slot fits one match of the default length; a longer one (`duration`, e.g. the final) takes several.
+  const step = matchMinutes + halftimeMinutes + breakMinutes;
+  const spanOf = (match) => Math.max(1, Math.ceil(((match.duration ?? matchMinutes) + halftimeMinutes + breakMinutes) / step));
   const slotOf = new Map();
+  const fieldOf = new Map();
+  /** First slot after a match. */
+  const endOf = new Map();
+  const fieldFree = fieldNames.map(() => 0);
+  const teamFree = new Map();
   const remaining = [...matches];
   const teamsOf = (match) => [match.homeTeam, match.awayTeam].filter(Boolean);
-  let previous = new Set();
 
   for (let slot = 0; remaining.length; slot++) {
-    const ready = (match) => (match.deps ?? []).every((key) => slotOf.has(key) && slotOf.get(key) < slot);
-    const busy = new Set();
+    const ready = (match) => (match.deps ?? []).every((key) => endOf.has(key) && endOf.get(key) <= slot);
+    const freeFields = fieldNames.map((_, index) => index).filter((index) => fieldFree[index] <= slot);
+    const busy = new Set([...teamFree].filter(([, free]) => free > slot).map(([team]) => team));
     const chosen = [];
     for (const rested of [true, false]) {
       for (const match of remaining) {
-        if (chosen.length === fieldNames.length) break;
+        if (chosen.length === freeFields.length) break;
         const teams = teamsOf(match);
         if (chosen.includes(match) || !ready(match) || teams.some((team) => busy.has(team))) continue;
-        if (rested && teams.some((team) => previous.has(team))) continue;
+        // Teams that played in the slot before get a slot off where possible.
+        if (rested && teams.some((team) => teamFree.get(team) === slot)) continue;
         chosen.push(match);
         teams.forEach((team) => busy.add(team));
       }
     }
-    if (!chosen.length) {
+    if (!chosen.length && fieldFree.every((free) => free <= slot)) {
       throw new Error(`Spielplan: ${remaining.length} Spiele lassen sich nicht einplanen (Abhängigkeiten prüfen).`);
     }
-    for (const match of chosen) {
+    chosen.forEach((match, index) => {
+      const end = slot + spanOf(match);
       slotOf.set(match.key, slot);
+      fieldOf.set(match.key, freeFields[index]);
+      endOf.set(match.key, end);
+      fieldFree[freeFields[index]] = end;
+      teamsOf(match).forEach((team) => teamFree.set(team, end));
       remaining.splice(remaining.indexOf(match), 1);
-    }
-    previous = busy;
+    });
   }
 
-  const step = (matchMinutes + breakMinutes) * 60 * 1000;
   const result = new Map();
-  const perSlot = new Map();
   for (const match of matches) {
     const slot = slotOf.get(match.key);
-    const index = perSlot.get(slot) ?? 0;
-    perSlot.set(slot, index + 1);
-    result.set(match.key, { scheduledAt: new Date(start.getTime() + slot * step).toISOString(), field: fieldNames[index], slot });
+    result.set(match.key, {
+      scheduledAt: new Date(start.getTime() + slot * step * 60 * 1000).toISOString(),
+      field: fieldNames[fieldOf.get(match.key)],
+      slot,
+    });
   }
   return result;
 }

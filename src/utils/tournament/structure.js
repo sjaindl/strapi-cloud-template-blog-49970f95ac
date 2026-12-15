@@ -6,6 +6,7 @@
  *
  * source: { type: 'team', team } | { type: 'group', group, rank } | { type: 'best', rank, index }
  *       | { type: 'winner', key } | { type: 'loser', key }
+ * (`best` may name its group stage: { type: 'best', stage, rank, index }.)
  */
 
 const { randomInt } = require('crypto');
@@ -51,6 +52,19 @@ function draw(teams, groupCount, { usePots = true, rng = cryptoRng } = {}) {
 }
 
 /**
+ * Swaps two teams in a draw: each takes the other's lot, i.e. its group and its place in the draw order. The
+ * order counts within a group too (it sets the round-robin pairings), and in a KO draw it is the seeding.
+ * Returns false when a team is not in the draw.
+ */
+function swapLots(sequence, a, b) {
+  const first = sequence.find((entry) => entry.team === a);
+  const second = sequence.find((entry) => entry.team === b);
+  if (!first || !second) return false;
+  [first.team, second.team] = [second.team, first.team];
+  return true;
+}
+
+/**
  * Round-robin pairings (circle method): rounds of [home, away]; with an odd number of teams one team rests
  * per round. `double` adds the return matches with home and away swapped.
  */
@@ -91,15 +105,24 @@ function bracketOrder(size) {
 const sameGroup = (a, b) => a?.type === 'group' && b?.type === 'group' && a.group === b.group;
 
 /**
- * KO bracket for the given entrants (in seeding order). Seeds beyond the number of entrants are byes: their
- * opponent goes straight to the next round. First-round pairings of two teams from the same group are swapped
- * where possible. Returns matches { key, round, slot, roundName, label, homeSource, awaySource } in play order.
+ * Last place that is played out: `placeUntil` (4 = up to the game for Platz 3, 8 = also Platz 5 and 7 …), or 4
+ * for the old `thirdPlace` switch; the final always.
  */
-function knockout(entrants, { thirdPlace = false, prefix = 'KO' } = {}) {
-  if (entrants.length < 2) return [];
+const lastPlace = ({ placeUntil = 0, thirdPlace = false } = {}) => Math.max(2, Number(placeUntil) || 0, thirdPlace ? 4 : 0);
+
+/**
+ * One bracket for the places [base, base + entrants - 1], appended to `out` as { …match, depth }. The winners
+ * of a round play on for the upper places; its losers form a block of their own for the places below. Only
+ * games that decide a place up to `until` are built (a game "um Platz 5" decides places 5 and 6).
+ * base 1 is the main bracket (Viertelfinale … Finale); other blocks are "Platzierung 5–8" and, for two teams,
+ * "Spiel um Platz 5".
+ */
+function bracket(entrants, { base, depth, prefix, until }, out) {
+  if (entrants.length < 2 || base > until) return;
+  const last = base + entrants.length - 1;
+
   let size = 1;
   while (size < entrants.length) size *= 2;
-
   const seeds = bracketOrder(size).map((seed) => (seed <= entrants.length ? entrants[seed - 1] : null));
   const pairs = [];
   for (let i = 0; i < seeds.length; i += 2) pairs.push([seeds[i], seeds[i + 1]]);
@@ -109,42 +132,56 @@ function knockout(entrants, { thirdPlace = false, prefix = 'KO' } = {}) {
     if (other) [pair[1], other[1]] = [other[1], pair[1]];
   }
 
-  const matches = [];
+  const main = base === 1;
   let current = pairs.flat();
-  let round = 1;
-  let lastRound = [];
-  while (current.length > 1) {
+  for (let round = 1; current.length > 1; round++) {
     const count = current.length / 2;
     const next = [];
-    lastRound = [];
+    const losers = [];
     for (let i = 0; i < count; i++) {
       const [home, away] = [current[2 * i], current[2 * i + 1]];
       if (!home || !away) {
         next.push(home ?? away);
         continue;
       }
-      const key = `${prefix}-${round}-${i + 1}`;
-      const match = { key, round, slot: i + 1, roundName: roundName(count), homeSource: home, awaySource: away };
-      matches.push(match);
-      lastRound.push(match);
+      let key;
+      let name;
+      if (main) {
+        key = `${prefix}-${round}-${i + 1}`;
+        name = roundName(count);
+      } else if (count === 1) {
+        key = `${prefix}-P${base}`;
+        name = `Spiel um Platz ${base}`;
+      } else {
+        key = `${prefix}-P${base}-${round}-${i + 1}`;
+        name = `Platzierung ${base}–${last}`;
+      }
+      out.push({ key, round: depth + round - 1, slot: i + 1, roundName: name, place: main ? null : base, homeSource: home, awaySource: away });
       next.push({ type: 'winner', key });
+      losers.push({ type: 'loser', key });
     }
+    bracket(losers, { base: base + count, depth: depth + round, prefix, until }, out);
     current = next;
-    round++;
   }
+}
 
-  const final = matches[matches.length - 1];
-  const semis = matches.filter((match) => match.round === final.round - 1);
-  if (thirdPlace && semis.length === 2) {
-    matches.splice(matches.length - 1, 0, {
-      key: `${prefix}-P3`,
-      round: final.round,
-      slot: 0,
-      roundName: 'Spiel um Platz 3',
-      homeSource: { type: 'loser', key: semis[0].key },
-      awaySource: { type: 'loser', key: semis[1].key },
-    });
-  }
+/**
+ * KO bracket for the given entrants (in seeding order). Seeds beyond the number of entrants are byes: their
+ * opponent goes straight to the next round. First-round pairings of two teams from the same group are swapped
+ * where possible. `placeUntil` is the last place played out (4 = Spiel um Platz 3, 8 = also the quarter-final
+ * losers for Platz 5 and 7 …); `blocks` adds brackets of their own for lower places (e.g. the group thirds for
+ * Platz 5). Returns matches { key, round, slot, roundName, label, place, homeSource, awaySource } in play order:
+ * by round, the lower places first, the final last. `place` is the best place of a placement game's block,
+ * null in the main bracket.
+ */
+function knockout(entrants, { placeUntil = 0, thirdPlace = false, prefix = 'KO', blocks = [] } = {}) {
+  if (entrants.length < 2) return [];
+  const until = lastPlace({ placeUntil, thirdPlace });
+  const matches = [];
+  bracket(entrants, { base: 1, depth: 1, prefix, until }, matches);
+  for (const block of blocks) bracket(block.entrants, { base: block.base, depth: 1, prefix, until }, matches);
+
+  matches.sort((a, b) => a.round - b.round || (b.place ?? 1) - (a.place ?? 1) || a.slot - b.slot);
   const perRound = new Map();
   for (const match of matches) perRound.set(match.roundName, (perRound.get(match.roundName) ?? 0) + 1);
   for (const match of matches) {
@@ -155,16 +192,82 @@ function knockout(entrants, { thirdPlace = false, prefix = 'KO' } = {}) {
 }
 
 /**
+ * Blocks of the teams that are out after the group stage, one per rank ("3. der Gruppen" plays for the places
+ * after the KO teams, then the fourths …). Only when whole ranks are out: with "best thirds" a rank is split.
+ */
+function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants) {
+  if (advanceBest) return [];
+  const blocks = [];
+  let base = koEntrants + 1;
+  // Groups of a second group stage have their places (`sources`) before their teams are known.
+  const size = (group) => (group.sources ?? group.teams).length;
+  const largest = Math.max(0, ...groups.map(size));
+  for (let rank = advancePerGroup + 1; rank <= largest; rank++) {
+    const entrants = groups.filter((group) => size(group) >= rank).map((group) => ({ type: 'group', group: group.name, rank }));
+    blocks.push({ entrants, base });
+    base += entrants.length;
+  }
+  return blocks;
+}
+
+/**
  * Entrants of a KO stage after a group stage, in seeding order: all group winners, all runners-up, …, then the
  * best teams of the next rank ("2 beste Dritte").
  */
-function groupStageEntrants(groupNames, advancePerGroup, advanceBest = 0) {
+function groupStageEntrants(groupNames, advancePerGroup, advanceBest = 0, stage = undefined) {
   const entrants = [];
   for (let rank = 1; rank <= advancePerGroup; rank++) {
     for (const group of groupNames) entrants.push({ type: 'group', group, rank });
   }
-  for (let index = 1; index <= advanceBest; index++) entrants.push({ type: 'best', rank: advancePerGroup + 1, index });
+  for (let index = 1; index <= advanceBest; index++) {
+    entrants.push({ type: 'best', ...(stage ? { stage } : {}), rank: advancePerGroup + 1, index });
+  }
   return entrants;
+}
+
+/**
+ * The groups of a second group stage from the qualified teams of the first (in seeding order: all winners, all
+ * runners-up, …): dealt snake-wise (A, B, B, A …) so the winners are spread, then teams from the same first-stage
+ * group are swapped apart where possible. Returns the places of each group.
+ */
+function crossGroups(entrants, groupCount) {
+  const count = Math.max(1, Math.min(groupCount, Math.floor(entrants.length / 2) || 1));
+  const groups = Array.from({ length: count }, () => []);
+  entrants.forEach((entrant, index) => {
+    const position = index % count;
+    groups[Math.floor(index / count) % 2 ? count - 1 - position : position].push(entrant);
+  });
+
+  const clashes = (group) => {
+    let total = 0;
+    for (let i = 0; i < group.length; i++) for (let j = i + 1; j < group.length; j++) if (sameGroup(group[i], group[j])) total++;
+    return total;
+  };
+  // Swap a clashing place with one of another group (same rank first) while that lowers the clashes.
+  for (let improved = true; improved; ) {
+    improved = false;
+    for (const group of groups) {
+      const clashing = group.findIndex((entry, i) => group.some((other, j) => j < i && sameGroup(entry, other)));
+      if (clashing < 0) continue;
+      const entry = group[clashing];
+      const candidates = groups
+        .filter((other) => other !== group)
+        .flatMap((other) => other.map((candidate, index) => ({ other, index, candidate })))
+        .sort((a, b) => Number(b.candidate.rank === entry.rank) - Number(a.candidate.rank === entry.rank));
+      for (const { other, index, candidate } of candidates) {
+        const before = clashes(group) + clashes(other);
+        group[clashing] = candidate;
+        other[index] = entry;
+        if (clashes(group) + clashes(other) < before) {
+          improved = true;
+          break;
+        }
+        group[clashing] = entry;
+        other[index] = candidate;
+      }
+    }
+  }
+  return groups;
 }
 
 const PLACES = { 1: 'Erster', 2: 'Zweiter', 3: 'Dritter', 4: 'Vierter', 5: 'Fünfter' };
@@ -189,4 +292,4 @@ function sourceLabel(source, matchesByKey = new Map(), teamName = (id) => id) {
   }
 }
 
-module.exports = { draw, shuffle, groupName, roundRobin, roundName, bracketOrder, knockout, groupStageEntrants, sourceLabel };
+module.exports = { draw, swapLots, crossGroups, shuffle, groupName, roundRobin, roundName, bracketOrder, knockout, groupRankBlocks, groupStageEntrants, sourceLabel };

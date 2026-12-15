@@ -1,0 +1,46 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tournament_canteen_bookings",
+  "info": {
+    "singularName": "tournament-canteen-booking",
+    "pluralName": "tournament-canteen-bookings",
+    "displayName": "Kantinen-Buchung",
+    "description": "Gebuchte Getränke der Kantinenwertung: Team, Getränk, Anzahl und der Preis zum Zeitpunkt der Buchung."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "tournament": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament.tournament"
+    },
+    "team": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-team.tournament-team"
+    },
+    "drink": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::tournament-drink.tournament-drink"
+    },
+    "quantity": {
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "default": 1
+    },
+    "price": {
+      "type": "decimal",
+      "required": true,
+      "min": 0
+    },
+    "adminTitle": {
+      "type": "string",
+      "private": true
+    }
+  }
+}

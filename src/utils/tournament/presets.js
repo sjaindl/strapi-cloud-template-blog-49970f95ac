@@ -9,6 +9,7 @@ const FOOTBALL_EVENTS = [
   { key: 'goal', label: 'Tor', icon: 'sports_soccer', color: '#e60076', effect: 'goal', stat: 'Torschützen', penaltyPoints: 0 },
   { key: 'ownGoal', label: 'Eigentor', icon: 'sports_soccer', color: '#6a7282', effect: 'ownGoal', stat: null, penaltyPoints: 0 },
   { key: 'yellow', label: 'Gelbe Karte', icon: 'style', color: '#eab308', effect: 'none', stat: 'Karten', penaltyPoints: 1 },
+  { key: 'blue', label: 'Blaue Karte', icon: 'crop_portrait', color: '#2563eb', effect: 'none', stat: 'Karten', penaltyPoints: 2 },
   { key: 'yellowRed', label: 'Gelb-Rote Karte', icon: 'style', color: '#f97316', effect: 'none', stat: 'Karten', penaltyPoints: 3 },
   { key: 'red', label: 'Rote Karte', icon: 'crop_portrait', color: '#ef4444', effect: 'none', stat: 'Karten', penaltyPoints: 5 },
 ];

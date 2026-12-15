@@ -3,22 +3,27 @@
 /**
  * Turns the confirmed draw into groups and matches: round robin in every group of a group stage, then the KO
  * bracket (from the group places, or from the draw order for a KO-only tournament), all in play order with
- * their dependencies for the schedule. Supported: one group stage (one group = league), a KO stage, or a
- * group stage followed by a KO stage.
+ * their dependencies for the schedule. Supported: a group stage (one group = league), a KO stage, a group stage
+ * followed by a KO stage, and two group stages (optionally followed by a KO stage). The groups of the second
+ * group stage are filled from the places of the first (`sources`, a fixed cross-over); their matches have those
+ * places as placeholders until the first stage is decided.
  */
 
-const { groupName, groupStageEntrants, knockout, roundRobin } = require('./structure');
+const { crossGroups, groupName, groupRankBlocks, groupStageEntrants, knockout, roundRobin } = require('./structure');
+
+const SUPPORTED = ['groups', 'knockout', 'groups,knockout', 'groups,groups', 'groups,groups,knockout'];
 
 /**
- * stages: [{ id, type: 'groups' | 'knockout', groupCount, doubleRoundRobin, advancePerGroup, advanceBest, thirdPlace }]
+ * stages: [{ id, name, type: 'groups' | 'knockout', groupCount, doubleRoundRobin, advancePerGroup, advanceBest,
+ *   placeUntil, thirdPlace (old switch, read when placeUntil is missing) }]
  * sequence: the draw [{ team, group }]
- * Returns { groups: [{ stage, name, teams, drawOrder }], matches: [{ key, stage, group (name), round, slot,
- * roundName, label, homeTeam, awayTeam, homeSource, awaySource, deps }] }.
+ * Returns { groups: [{ stage, name, teams, sources, drawOrder }], matches: [{ key, stage, group (name), round,
+ * slot, roundName, label, place, homeTeam, awayTeam, homeSource, awaySource, deps }] }.
  */
 function buildPlan(stages, sequence) {
   if (!stages.length) throw new Error('Das Turnier hat keine Stufen.');
-  if (stages.length > 2 || stages.slice(1).some((stage) => stage.type !== 'knockout')) {
-    throw new Error('Unterstützt: Gruppenphase, KO-Phase oder Gruppenphase mit anschließender KO-Phase.');
+  if (!SUPPORTED.includes(stages.map((stage) => stage.type).join(','))) {
+    throw new Error('Unterstützt: Gruppenphase, KO-Phase, Gruppenphase mit KO-Phase und zwei Gruppenphasen (mit oder ohne KO-Phase).');
   }
 
   const groups = [];
@@ -27,17 +32,47 @@ function buildPlan(stages, sequence) {
 
   for (const stage of stages) {
     if (stage.type === 'groups') {
-      const count = Math.max(1, stage.groupCount || 1);
+      // Letters go on across the stages (A, B, then C, D), so group names and match keys stay unique.
+      const offset = groups.length;
+      let places = null;
+      let stageDeps = [];
+      if (previous) {
+        const previousGroups = groups.filter((group) => group.stage === previous.id);
+        const entrants = groupStageEntrants(
+          previousGroups.map((group) => group.name),
+          previous.advancePerGroup || 1,
+          previous.advanceBest || 0,
+          previous.id
+        );
+        if (entrants.length < 2) throw new Error(`Für „${stage.name ?? 'die Zwischenrunde'}“ braucht es mindestens 2 Teams.`);
+        places = crossGroups(entrants, Math.max(1, stage.groupCount || 1));
+        stageDeps = matches.filter((match) => match.stage === previous.id).map((match) => match.key);
+      }
+      const count = places ? places.length : Math.max(1, stage.groupCount || 1);
       for (let index = 0; index < count; index++) {
-        const teams = sequence.filter((entry) => (entry.group ?? 0) === index).map((entry) => entry.team);
-        groups.push({ stage: stage.id, name: count === 1 ? 'Tabelle' : groupName(index), index, teams });
+        const single = count === 1;
+        const name = !single ? groupName(offset + index) : previous ? stage.name || 'Finalrunde' : 'Tabelle';
+        groups.push(
+          places
+            ? { stage: stage.id, name, index: offset + index, teams: [], sources: places[index] }
+            : {
+                stage: stage.id,
+                name,
+                index: offset + index,
+                teams: sequence.filter((entry) => (entry.group ?? 0) === index).map((entry) => entry.team),
+                sources: null,
+              }
+        );
       }
       const stageGroups = groups.filter((group) => group.stage === stage.id);
-      const rounds = stageGroups.map((group) => roundRobin(group.teams, { double: stage.doubleRoundRobin }));
+      // Pairings by position: teams of the first stage, places ("1. Gruppe A") of the second.
+      const rounds = stageGroups.map((group) =>
+        roundRobin((group.sources ?? group.teams).map((_, position) => position), { double: stage.doubleRoundRobin })
+      );
       const roundCount = Math.max(...rounds.map((list) => list.length));
       for (let round = 0; round < roundCount; round++) {
         stageGroups.forEach((group, g) => {
-          (rounds[g][round] ?? []).forEach(([homeTeam, awayTeam], i) => {
+          (rounds[g][round] ?? []).forEach(([home, away], i) => {
             matches.push({
               key: `G-${String.fromCharCode(65 + group.index)}-${round + 1}-${i + 1}`,
               stage: stage.id,
@@ -46,11 +81,11 @@ function buildPlan(stages, sequence) {
               slot: i + 1,
               roundName: `${round + 1}. Runde`,
               label: group.name,
-              homeTeam,
-              awayTeam,
-              homeSource: null,
-              awaySource: null,
-              deps: [],
+              homeTeam: group.sources ? null : group.teams[home],
+              awayTeam: group.sources ? null : group.teams[away],
+              homeSource: group.sources ? group.sources[home] : null,
+              awaySource: group.sources ? group.sources[away] : null,
+              deps: stageDeps,
             });
           });
         });
@@ -58,15 +93,20 @@ function buildPlan(stages, sequence) {
     } else {
       let entrants;
       let stageDeps = [];
+      let blocks = [];
       if (previous?.type === 'groups') {
-        const names = groups.filter((group) => group.stage === previous.id).map((group) => group.name);
-        entrants = groupStageEntrants(names, previous.advancePerGroup || 1, previous.advanceBest || 0);
+        const previousGroups = groups.filter((group) => group.stage === previous.id);
+        const names = previousGroups.map((group) => group.name);
+        entrants = groupStageEntrants(names, previous.advancePerGroup || 1, previous.advanceBest || 0, previous.id);
+        // The teams that are out after the groups play for the places below the KO teams, by group rank.
+        blocks = groupRankBlocks(previousGroups, previous.advancePerGroup || 1, previous.advanceBest || 0, entrants.length);
         stageDeps = matches.filter((match) => match.stage === previous.id).map((match) => match.key);
       } else {
         entrants = sequence.map((entry) => ({ type: 'team', team: entry.team }));
       }
       if (entrants.length < 2) throw new Error('Für die KO-Phase braucht es mindestens 2 Teams.');
-      for (const match of knockout(entrants, { thirdPlace: stage.thirdPlace, prefix: 'KO' })) {
+      const placeUntil = stage.placeUntil ?? (stage.thirdPlace ? 4 : 0);
+      for (const match of knockout(entrants, { placeUntil, prefix: 'KO', blocks })) {
         const own = [match.homeSource, match.awaySource].filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key);
         const fromGroups = [match.homeSource, match.awaySource].some((source) => source.type === 'group' || source.type === 'best');
         matches.push({

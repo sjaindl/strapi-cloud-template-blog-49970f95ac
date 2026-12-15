@@ -7,7 +7,8 @@
  * in one snapshot (tables, KO bracket, statistics computed on the fly, cached until the next change) and `stream`
  * tells open pages about changes via Server-Sent Events.
  * Turnier-Admin role: `overview` (the list with team and match counts), `admin` (snapshot with the full draw and team contacts), the draw, the schedule and the
- * import of the registrations of the linked event.
+ * import of the registrations of the linked event. Kantine role (and Turnier-Admin): the Kantinenwertung
+ * (`canteenOverview`, `canteen`, `canteenBook`, `canteenStorno`).
  */
 
 const { PassThrough } = require('stream');
@@ -130,6 +131,28 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
   /** GET /api/tournaments/overview — all tournaments (drafts too) with their team and match counts. */
   async overview(ctx) {
     ctx.body = { data: await repository.overview(strapi) };
+  },
+
+  /** GET /api/tournaments/canteen — tournaments with a Kantinenwertung (Kantine and Turnier-Admin roles). */
+  async canteenOverview(ctx) {
+    ctx.body = { data: await repository.canteenOverview(strapi) };
+  },
+
+  /** GET /api/tournaments/:documentId/canteen — drinks, teams, the table with amounts and the latest bookings. */
+  async canteen(ctx) {
+    // The version lets the page skip reloads for changes it has already seen (like the live snapshot).
+    const version = bus.version(ctx.params.documentId);
+    await handle(ctx, async () => ({ ...(await repository.canteen(strapi, ctx.params.documentId)), version }));
+  },
+
+  /** POST /api/tournaments/:documentId/canteen/bookings { team, drink, quantity } */
+  async canteenBook(ctx) {
+    await handle(ctx, () => repository.bookDrink(strapi, ctx.params.documentId, ctx.request.body ?? {}));
+  },
+
+  /** DELETE /api/tournaments/:documentId/canteen/bookings/:booking (storno) */
+  async canteenStorno(ctx) {
+    await handle(ctx, () => repository.cancelBooking(strapi, ctx.params.documentId, ctx.params.booking));
   },
 
   /** GET /api/tournaments/presets — the sport templates and the available tiebreakers for the admin wizard. */

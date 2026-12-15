@@ -110,6 +110,14 @@ const TYPES = {
     populate: { tournament: true },
     title: (stage) => join([stage.tournament?.name, `${stage.order}. ${stage.name}`]),
   },
+  'api::tournament-drink.tournament-drink': {
+    populate: { tournament: true },
+    title: (drink) => join([drink.tournament?.name, drink.name]),
+  },
+  'api::tournament-canteen-booking.tournament-canteen-booking': {
+    populate: { tournament: true, team: true, drink: true },
+    title: (booking) => join([booking.tournament?.name, booking.team?.name, `${booking.quantity} × ${booking.drink?.name ?? ''}`]),
+  },
   'api::tournament-group.tournament-group': {
     populate: { tournament: true },
     title: (group) => join([group.tournament?.name, group.name]),
