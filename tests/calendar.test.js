@@ -111,4 +111,53 @@ describe('buildCalendar', () => {
     );
     assert.deepEqual(entries.map((e) => e.title), ['Ganztags', 'Früh', 'Abend']);
   });
+
+  it('marks Event matches and Ausflug termine with a category', () => {
+    const entries = buildCalendar(
+      {
+        matches: [
+          { documentId: 'm1', competition: 'Event', title: 'Entenrennen', date: '2026-09-20' },
+          { documentId: 'm2', competition: 'Meisterschaft', round: 1, date: '2026-09-27', homeTeam: 'A', awayTeam: 'B' },
+        ],
+        termine: [
+          { documentId: 'x1', title: 'Wandertag', date: '2026-10-03', category: 'Ausflug' },
+          { documentId: 'x2', title: 'Generalversammlung', date: '2026-10-04', category: 'Sonstiges' },
+        ],
+      },
+      FROM,
+    );
+    assert.deepEqual(
+      entries.map((e) => [e.title, e.category]),
+      [
+        ['Entenrennen', 'event'],
+        ['A – B', null],
+        ['Wandertag', 'ausflug'],
+        ['Generalversammlung', null],
+      ],
+    );
+  });
+
+  it('repeats birthdays every year from the start on, with the name but without the year', () => {
+    const entries = buildCalendar(
+      {
+        players: [
+          { documentId: 'p1', firstName: 'Jan', lastName: 'Walter', birthday: '1995-12-26' },
+          { documentId: 'p2', firstName: 'Niklas', lastName: 'Lesky', birthday: '1998-08-28' },
+          { documentId: 'p3', firstName: 'Leap', lastName: 'Year', birthday: '2000-02-29' },
+          { documentId: 'p4', firstName: 'Ohne', birthday: null },
+        ],
+      },
+      FROM,
+    );
+    assert.deepEqual(
+      entries.map((e) => [e.key, e.type, e.title, e.date, e.time]),
+      [
+        ['birthday-p1-2026', 'birthday', 'Geburtstag Jan Walter', '2026-12-26', null],
+        ['birthday-p3-2027', 'birthday', 'Geburtstag Leap Year', '2027-02-28', null],
+        ['birthday-p2-2027', 'birthday', 'Geburtstag Niklas Lesky', '2027-08-28', null],
+        ['birthday-p1-2027', 'birthday', 'Geburtstag Jan Walter', '2027-12-26', null],
+      ],
+    );
+    assert.ok(entries.every((e) => !JSON.stringify(e).includes('1995')));
+  });
 });

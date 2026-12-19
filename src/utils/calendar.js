@@ -2,9 +2,11 @@
 
 /**
  * The club calendar (GET /api/calendar): merges the dated entries of several types into one list for the website.
- * Each entry: { key, type, title, date, time, endDate, location, description, ref } with `date`/`endDate` as
- * "2027-01-09", `time` as "12:30" (null for all-day) and `ref` carrying what the website needs for the link
- * (`season` of a match, `slug` of a club event or tournament, `link` of a termin).
+ * Each entry: { key, type, title, date, time, endDate, location, description, category, ref } with `date`/`endDate`
+ * as "2027-01-09", `time` as "12:30" (null for all-day), `category` picking the website's icon (`event` for an `Event`
+ * match, `ausflug` for a termin of that category, else null) and `ref` carrying what the website needs for the link
+ * (`season` of a match, `slug` of a club event or tournament, `link` of a termin). Players' birthdays (type
+ * `birthday`) repeat every year and show the name, never the year.
  */
 
 /** How far back the calendar reaches, so the widget can still show the last weeks. */
@@ -41,15 +43,27 @@ const entry = (key, type, fields) => ({
   endDate: fields.endDate || null,
   location: fields.location || null,
   description: fields.description || null,
+  category: fields.category ?? null,
   ref: fields.ref ?? {},
 });
+
+/** "2000-02-29" → "2027-02-28": the birthday in `year`, 29 Feb on the 28th outside leap years. */
+function birthdayIn(birthday, year) {
+  const [, month, day] = birthday.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1) date.setUTCDate(0);
+  return date.toISOString().slice(0, 10);
+}
 
 /**
  * Merges the sources into one sorted list from `from` on. A date that several types describe appears once: a
  * tournament is left out when its club event (or, for `hallenturnier-*` tournaments, the Hallenturnier) is on the same
  * day, an `Event` match (e.g. the Entenrennen) when a club event is on that day.
  */
-function buildCalendar({ matches = [], clubEvents = [], hallenturnier = null, tournaments = [], termine = [] }, from) {
+function buildCalendar(
+  { matches = [], clubEvents = [], hallenturnier = null, tournaments = [], termine = [], players = [] },
+  from,
+) {
   const inRange = (item) => item.date && (item.date >= from || (item.endDate && item.endDate >= from));
   const events = clubEvents.filter(inRange);
   const eventDays = new Set(events.map((event) => event.date));
@@ -67,6 +81,7 @@ function buildCalendar({ matches = [], clubEvents = [], hallenturnier = null, to
           time: match.time,
           location: match.venue,
           description: match.competition === 'Event' ? null : matchLabel(match),
+          category: match.competition === 'Event' ? 'event' : null,
           ref: { season: match.season?.key ?? null },
         }),
       ),
@@ -112,9 +127,23 @@ function buildCalendar({ matches = [], clubEvents = [], hallenturnier = null, to
         endDate: termin.endDate && termin.endDate > termin.date ? termin.endDate : null,
         location: termin.location,
         description: termin.description,
+        category: termin.category === 'Ausflug' ? 'ausflug' : null,
         ref: { link: termin.link || null },
       }),
     ),
+    // This year's and next year's birthdays (from three months back, so at least nine months ahead).
+    ...players
+      .filter((player) => player.birthday)
+      .flatMap((player) =>
+        [0, 1].map((offset) => {
+          const year = Number(from.slice(0, 4)) + offset;
+          return entry(`birthday-${player.documentId}-${year}`, 'birthday', {
+            title: `Geburtstag ${[player.firstName, player.lastName].filter(Boolean).join(' ')}`,
+            date: birthdayIn(player.birthday, year),
+          });
+        }),
+      )
+      .filter(inRange),
   ];
 
   // All-day entries before timed ones on the same day.

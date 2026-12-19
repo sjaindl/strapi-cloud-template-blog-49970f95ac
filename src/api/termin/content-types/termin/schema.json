@@ -5,7 +5,7 @@
     "singularName": "termin",
     "pluralName": "termine",
     "displayName": "Termin",
-    "description": "Weitere Vereinstermine für den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, …). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin."
+    "description": "Weitere Vereinstermine für den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, …). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin. Kategorie „Ausflug“ bekommt im Kalender ein eigenes Symbol."
   },
   "options": {
     "draftAndPublish": false
@@ -31,6 +31,14 @@
     },
     "description": {
       "type": "text"
+    },
+    "category": {
+      "type": "enumeration",
+      "enum": [
+        "Ausflug",
+        "Sonstiges"
+      ],
+      "default": "Sonstiges"
     },
     "link": {
       "type": "string"
