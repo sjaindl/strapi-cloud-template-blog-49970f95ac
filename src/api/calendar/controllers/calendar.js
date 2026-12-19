@@ -4,8 +4,8 @@
  * calendar controller.
  *
  * GET /api/calendar collects the club's dates for the calendar on the website's home page: matches, active club
- * events, the Hallenturnier, public tournaments of the Turnierplaner and the hand-maintained `termin` entries
- * (src/utils/calendar.js merges them). Switched off in the single type "Kalender" (`active`), the list is empty, which
+ * events, the Hallenturnier, public tournaments of the Turnierplaner, the hand-maintained `termin` entries and the
+ * birthdays of Kader and Aktiv players (src/utils/calendar.js merges them). Switched off in the single type "Kalender" (`active`), the list is empty, which
  * hides the widget; without an entry it is on. Answers are cached for a minute.
  */
 
@@ -23,7 +23,7 @@ async function load() {
   }
   const from = fromDate();
   const since = { date: { $gte: from } };
-  const [matches, clubEvents, hallenturnier, tournaments, termine] = await Promise.all([
+  const [matches, clubEvents, hallenturnier, tournaments, termine, players] = await Promise.all([
     findAll('api::match.match', {
       filters: since,
       fields: ['competition', 'round', 'stage', 'title', 'date', 'time', 'venue', 'homeTeam', 'awayTeam'],
@@ -41,10 +41,14 @@ async function load() {
     }),
     findAll('api::termin.termin', {
       filters: { $or: [since, { endDate: { $gte: from } }] },
-      fields: ['title', 'date', 'startTime', 'endDate', 'location', 'description', 'link'],
+      fields: ['title', 'date', 'startTime', 'endDate', 'location', 'description', 'category', 'link'],
+    }),
+    findAll('api::player.player', {
+      filters: { squad: { $in: ['Kader', 'Aktiv'] }, birthday: { $notNull: true } },
+      fields: ['firstName', 'lastName', 'birthday'],
     }),
   ]);
-  return buildCalendar({ matches, clubEvents, hallenturnier, tournaments, termine }, from);
+  return buildCalendar({ matches, clubEvents, hallenturnier, tournaments, termine, players }, from);
 }
 
 module.exports = {

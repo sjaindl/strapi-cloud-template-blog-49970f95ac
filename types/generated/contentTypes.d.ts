@@ -1552,7 +1552,7 @@ export interface ApiPappFanPappFan extends Struct.CollectionTypeSchema {
 export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
   collectionName: 'players';
   info: {
-    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein).';
+    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein). Geburtstag (nicht \u00F6ffentlich): Kader- und Aktiv-Spieler erscheinen am Tag im Kalender der Startseite, mit Namen, ohne Jahr.';
     displayName: 'Spieler';
     pluralName: 'players';
     singularName: 'player';
@@ -1562,6 +1562,7 @@ export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
   };
   attributes: {
     adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    birthday: Schema.Attribute.Date & Schema.Attribute.Private;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -2016,7 +2017,7 @@ export interface ApiTeamTeam extends Struct.CollectionTypeSchema {
 export interface ApiTerminTermin extends Struct.CollectionTypeSchema {
   collectionName: 'termine';
   info: {
-    description: 'Weitere Vereinstermine f\u00FCr den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, \u2026). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin.';
+    description: 'Weitere Vereinstermine f\u00FCr den Kalender auf der Startseite (Weihnachtsfeier, Generalversammlung, \u2026). Spiele, Veranstaltungen, Hallenturnier und Turniere erscheinen dort automatisch und brauchen keinen Termin. Kategorie \u201EAusflug\u201C bekommt im Kalender ein eigenes Symbol.';
     displayName: 'Termin';
     pluralName: 'termine';
     singularName: 'termin';
@@ -2026,6 +2027,8 @@ export interface ApiTerminTermin extends Struct.CollectionTypeSchema {
   };
   attributes: {
     adminTitle: Schema.Attribute.String & Schema.Attribute.Private;
+    category: Schema.Attribute.Enumeration<['Ausflug', 'Sonstiges']> &
+      Schema.Attribute.DefaultTo<'Sonstiges'>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;

@@ -516,12 +516,15 @@ rules in `src/utils/calendar.js`, unit tests: `npm test`) collects them from thr
 *Veranstaltungen* (club events), the Hallenturnier and the Turnierplaner's tournaments (not drafts). A date that
 several types describe appears once (e.g. a tournament of a club event on the same day). Everything else goes into
 the content type **Termin** (title, date, optional time, end date, place, text, link such as `/membership` or a full
-URL). It needs no Public permission: only the calendar route reads it.
+URL, category *Ausflug* or *Sonstiges*). It needs no Public permission: only the calendar route reads it.
+Birthdays come from the players: the private field *Geburtstag* of Kader and Aktiv players adds a yearly all-day
+entry "Geburtstag <Vorname> <Nachname>" (never the year; the field stays out of the public players API). The website picks an
+icon per entry (ball, trophy, cake, party popper for *Ausflug*).
 The single type **Kalender** switches the widget off (`active`; without an entry it is on): the route then returns
 an empty list, and the website hides the widget.
 
 1. Deploy the Strapi version as usual (`git pull`, `npm ci`, `npm run build`, `pm2 restart strapi-hvtdp`); the
-   `termine` table is created on start.
+   `termine` table and the new columns (`players.birthday`, `termine.category`) are created on start.
 2. Check: `curl https://cms.hvtdpstainz.at/api/calendar` returns a JSON array (cached for a minute).
 3. Then deploy the website.
 
