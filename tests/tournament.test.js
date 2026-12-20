@@ -10,6 +10,9 @@ const { draw, swapLots, crossGroups, roundRobin, knockout, groupRankBlocks, grou
 const { schedule, viennaTime } = require('../src/utils/tournament/schedule');
 const { buildPlan } = require('../src/utils/tournament/plan');
 const { resolve } = require('../src/utils/tournament/advance');
+const { swapSlots, setSlot, resetSlot } = require('../src/utils/tournament/knockout');
+const { swapPlaces, setPlace, resetPlace } = require('../src/utils/tournament/group-places');
+const { walkover, settledWithoutPlay } = require('../src/utils/tournament/standings');
 const { canteenTable, publicCanteen } = require('../src/utils/tournament/canteen');
 
 /** Deterministic rng for tests. */
@@ -399,6 +402,85 @@ describe('plan and advancement', () => {
     assert.ok(![semi.homeTeam, semi.awayTeam].includes(quarter.homeTeam));
   });
 
+  describe('manual KO changes', () => {
+    const ko = () => {
+      const { groups, matches } = setup();
+      for (const match of matches) match.id = match.key;
+      finishAll(matches, (match) => match.stage === 's1');
+      resolve(tournament, groups, matches);
+      return { groups, matches, quarters: matches.filter((match) => match.roundName === 'Viertelfinale') };
+    };
+    const apply = (matches, changes) => {
+      for (const { id, data } of changes) Object.assign(matches.find((match) => match.id === id), data);
+    };
+    const ids = teams.map((team) => team.id);
+
+    it('swaps two slots of a round and keeps the placeholders dynamic', () => {
+      const { groups, matches, quarters } = ko();
+      const [first, second] = quarters;
+      const [home, away] = [first.homeTeam, second.awayTeam];
+      apply(matches, swapSlots(matches, { match: first.id, side: 'home' }, { match: second.id, side: 'away' }));
+      assert.ok(first.homeSource.replaces);
+      assert.notEqual(first.homeSource.type, 'team');
+      resolve(tournament, groups, matches);
+      assert.equal(first.homeTeam, away);
+      assert.equal(second.awayTeam, home);
+    });
+
+    it('refuses swaps across rounds and changes to started matches', () => {
+      const { matches, quarters } = ko();
+      const semi = matches.find((match) => match.roundName === 'Halbfinale');
+      assert.throws(() => swapSlots(matches, { match: quarters[0].id, side: 'home' }, { match: semi.id, side: 'home' }), /innerhalb einer Runde/);
+      quarters[1].status = 'live';
+      assert.throws(() => swapSlots(matches, { match: quarters[0].id, side: 'home' }, { match: quarters[1].id, side: 'home' }), /läuft schon/);
+    });
+
+    it('puts another team into a slot, but not one that already plays in the round', () => {
+      const { groups, matches, quarters } = ko();
+      const playing = new Set(quarters.flatMap((match) => [match.homeTeam, match.awayTeam]));
+      const outside = ids.find((team) => !playing.has(team));
+      assert.throws(() => setSlot(matches, ids, { match: quarters[0].id, side: 'home' }, quarters[1].homeTeam), /schon/);
+      assert.throws(() => setSlot(matches, ids, { match: quarters[0].id, side: 'home' }, 'nope'), /nicht im Turnier/);
+      apply(matches, setSlot(matches, ids, { match: quarters[0].id, side: 'home' }, outside));
+      resolve(tournament, groups, matches);
+      assert.equal(quarters[0].homeTeam, outside);
+    });
+
+    it('lets the opponent of a Freilos through and finishes without that match', () => {
+      const { groups, matches, quarters } = ko();
+      const [first] = quarters;
+      const opponent = first.awayTeam;
+      apply(matches, setSlot(matches, ids, { match: first.id, side: 'home' }, 'bye'));
+      assert.throws(() => setSlot(matches, ids, { match: first.id, side: 'away' }, 'bye'), /beiden Seiten/);
+      resolve(tournament, groups, matches);
+      assert.equal(first.homeTeam, null);
+      assert.equal(walkover(first), 'away');
+      const semi = matches.find((match) => match.homeSource?.key === first.key || match.awaySource?.key === first.key);
+      assert.ok([semi.homeTeam, semi.awayTeam].includes(opponent));
+
+      // The loser of the walkover is a Freilos in the placement game, so the other side goes through there too.
+      for (const round of ['Viertelfinale', 'Halbfinale']) {
+        finishAll(matches, (match) => match.roundName === round && !settledWithoutPlay(match));
+        resolve(tournament, groups, matches);
+      }
+      finishAll(matches, (match) => match.stage === 's2' && !settledWithoutPlay(match));
+      resolve(tournament, groups, matches);
+      assert.ok(matches.every((match) => match.status === 'finished' || settledWithoutPlay(match)));
+    });
+
+    it('resets a slot and undoes the swap it was part of', () => {
+      const { groups, matches, quarters } = ko();
+      const [first, second] = quarters;
+      const before = [first.homeTeam, second.homeTeam];
+      apply(matches, swapSlots(matches, { match: first.id, side: 'home' }, { match: second.id, side: 'home' }));
+      apply(matches, resetSlot(matches, { match: first.id, side: 'home' }));
+      assert.ok(!('replaces' in first.homeSource) && !('replaces' in second.homeSource));
+      resolve(tournament, groups, matches);
+      assert.deepEqual([first.homeTeam, second.homeTeam], before);
+      assert.throws(() => resetSlot(matches, { match: first.id, side: 'home' }), /nicht geändert/);
+    });
+  });
+
   it('builds a KO-only tournament straight from the draw order', () => {
     const plan = buildPlan([{ id: 'ko', type: 'knockout' }], draw(teams.slice(0, 5), 0, { rng: seeded(2) }));
     assert.equal(plan.groups.length, 0);
@@ -548,6 +630,96 @@ describe('two group stages', () => {
     resolve(tournament, groups.map((group) => ({ ...group, teams: group.sources ? [] : group.teams })), matches);
     const final = matches.find((match) => match.label === 'Finale');
     assert.ok(final.homeTeam && final.awayTeam && final.homeTeam !== final.awayTeam);
+  });
+
+  describe('manual Zwischenrunde changes', () => {
+    const ids = teams.map((team) => team.id);
+    // Stage 1 decided, stage 2 not started; `final` makes the second stage one group of four.
+    const decided = (final = false) => {
+      const plan = buildPlan(
+        final ? stages.slice(0, 2).map((stage, i) => (i ? { ...stage, groupCount: 1, name: 'Finalrunde' } : stage)) : stages,
+        draw(teams, 2, { rng: seeded(5) })
+      );
+      const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
+      const matches = plan.matches.map((match) => ({ ...match, id: match.key, status: 'scheduled' }));
+      finish(matches, 's1');
+      const state = { groups, matches };
+      state.resolve = () => {
+        const result = resolve(tournament, groups, matches);
+        for (const { id, teams: placed } of result.groupUpdates) groups.find((group) => group.id === id).teams = placed;
+        return result;
+      };
+      state.apply = (changes) => {
+        for (const { id, data } of changes.groups) Object.assign(groups.find((group) => group.id === id), data);
+        for (const { id, data } of changes.matches) Object.assign(matches.find((match) => match.id === id), data);
+        return state.resolve();
+      };
+      state.tables = state.resolve().tables;
+      return state;
+    };
+    const teamsOf = (groups, name) => groups.find((group) => group.id === name).teams;
+    const sidesOf = (matches, name) => matches.filter((match) => match.group === name).flatMap((match) => [match.homeTeam, match.awayTeam]);
+
+    it('swaps places across groups, with the group and its matches, and keeps them dynamic', () => {
+      const { groups, matches, apply } = decided();
+      const [c, d] = [teamsOf(groups, 'Gruppe C'), teamsOf(groups, 'Gruppe D')];
+      apply(swapPlaces(groups, matches, { group: 'Gruppe C', index: 0 }, { group: 'Gruppe D', index: 1 }));
+      const source = groups.find((group) => group.id === 'Gruppe C').sources[0];
+      assert.equal(source.type, 'group');
+      assert.ok(source.replaces);
+      assert.deepEqual(teamsOf(groups, 'Gruppe C'), [d[1], c[1]]);
+      assert.deepEqual(teamsOf(groups, 'Gruppe D'), [d[0], c[0]]);
+      assert.ok(sidesOf(matches, 'Gruppe C').includes(d[1]) && !sidesOf(matches, 'Gruppe C').includes(c[0]));
+    });
+
+    it('puts another team into a place, but not one that already plays in the stage, and not after the start', () => {
+      const { groups, matches, tables, apply } = decided();
+      const playing = new Set(groups.filter((group) => group.sources).flatMap((group) => group.teams));
+      const outside = ids.find((team) => !playing.has(team));
+      const place = { group: 'Gruppe C', index: 1 };
+      assert.throws(() => setPlace(groups, matches, tables, ids, place, teamsOf(groups, 'Gruppe D')[0]), /schon/);
+      assert.throws(() => setPlace(groups, matches, tables, ids, place, 'nope'), /nicht im Turnier/);
+      assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Gruppe A', index: 0 }, outside), /Zwischenrunde/);
+      apply(setPlace(groups, matches, tables, ids, place, outside));
+      assert.equal(teamsOf(groups, 'Gruppe C')[1], outside);
+      assert.ok(sidesOf(matches, 'Gruppe C').includes(outside));
+      matches.find((match) => match.stage === 's2').status = 'live';
+      assert.throws(() => resetPlace(groups, matches, place), /begonnen/);
+    });
+
+    it('drops a place with a Freilos: its matches are not played and the group completes without it', () => {
+      const { groups, matches, tables, apply } = decided(true);
+      const final = groups.find((group) => group.id === 'Finalrunde');
+      const gone = final.teams[0];
+      const result = apply(setPlace(groups, matches, tables, ids, { group: 'Finalrunde', index: 0 }, 'bye'));
+      assert.equal(final.teams.length, 3);
+      assert.ok(!final.teams.includes(gone));
+      const stage2 = matches.filter((match) => match.stage === 's2');
+      assert.equal(stage2.filter(settledWithoutPlay).length, 3);
+      assert.equal(result.tables.find((table) => table.group === 'Finalrunde').places[0], null);
+      for (const match of stage2.filter((entry) => !settledWithoutPlay(entry))) {
+        Object.assign(match, { status: 'finished', homeScore: 1, awayScore: 0 });
+      }
+      const table = resolve(tournament, groups, matches).tables.find((entry) => entry.group === 'Finalrunde');
+      assert.equal(table.complete, true);
+      assert.equal(table.rows.length, 3);
+      assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Finalrunde', index: 1 }, 'bye'), /begonnen/);
+    });
+
+    it('keeps at least two teams in a group', () => {
+      const { groups, matches, tables } = decided();
+      assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Gruppe C', index: 0 }, 'bye'), /mindestens 2/);
+    });
+
+    it('resets a place and undoes the swap it was part of', () => {
+      const { groups, matches, apply } = decided();
+      const before = [...teamsOf(groups, 'Gruppe C'), ...teamsOf(groups, 'Gruppe D')];
+      apply(swapPlaces(groups, matches, { group: 'Gruppe C', index: 0 }, { group: 'Gruppe D', index: 0 }));
+      apply(resetPlace(groups, matches, { group: 'Gruppe D', index: 0 }));
+      assert.ok(groups.filter((group) => group.sources).every((group) => group.sources.every((source) => !('replaces' in source))));
+      assert.deepEqual([...teamsOf(groups, 'Gruppe C'), ...teamsOf(groups, 'Gruppe D')], before);
+      assert.throws(() => resetPlace(groups, matches, { group: 'Gruppe C', index: 0 }), /nicht geändert/);
+    });
   });
 
   it('supports two group stages without KO, and refuses other combinations', () => {

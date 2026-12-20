@@ -276,6 +276,8 @@ const PLACES = { 1: 'Erster', 2: 'Zweiter', 3: 'Dritter', 4: 'Vierter', 5: 'Fün
 function sourceLabel(source, matchesByKey = new Map(), teamName = (id) => id) {
   if (!source) return 'Freilos';
   switch (source.type) {
+    case 'bye':
+      return 'Freilos';
     case 'team':
       return teamName(source.team);
     case 'group':

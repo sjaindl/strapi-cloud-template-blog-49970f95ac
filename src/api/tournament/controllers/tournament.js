@@ -181,6 +181,42 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
     await handle(ctx, () => repository.swapDraw(strapi, ctx.params.documentId, a, b));
   },
 
+  /** POST /api/tournaments/:documentId/knockout/swap { a, b } (slots { match, side }) — swaps two KO slots of a round. */
+  async knockoutSwap(ctx) {
+    const { a, b } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.swapKnockout(strapi, ctx.params.documentId, a, b));
+  },
+
+  /** POST /api/tournaments/:documentId/knockout/slot { match, side, team } — a team (documentId) or 'bye' (Freilos). */
+  async knockoutSlot(ctx) {
+    const { match, side, team } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.setKnockoutSlot(strapi, ctx.params.documentId, { match, side }, team));
+  },
+
+  /** POST /api/tournaments/:documentId/knockout/reset { match, side } — the slot's planned placeholder again. */
+  async knockoutReset(ctx) {
+    const { match, side } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.resetKnockoutSlot(strapi, ctx.params.documentId, { match, side }));
+  },
+
+  /** POST /api/tournaments/:documentId/groups/swap { a, b } (places { group, index }) — swaps two places of a Zwischenrunde. */
+  async groupSwap(ctx) {
+    const { a, b } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.swapGroupPlaces(strapi, ctx.params.documentId, a, b));
+  },
+
+  /** POST /api/tournaments/:documentId/groups/place { group, index, team } — a team (documentId) or 'bye' (Freilos). */
+  async groupPlace(ctx) {
+    const { group, index, team } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.setGroupPlace(strapi, ctx.params.documentId, { group, index }, team));
+  },
+
+  /** POST /api/tournaments/:documentId/groups/reset { group, index } — the place's planned placeholder again. */
+  async groupReset(ctx) {
+    const { group, index } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.resetGroupPlace(strapi, ctx.params.documentId, { group, index }));
+  },
+
   /** POST /api/tournaments/:documentId/draw/confirm — creates groups, matches and the schedule. */
   async drawConfirm(ctx) {
     await handle(ctx, () => repository.confirmDraw(strapi, ctx.params.documentId));

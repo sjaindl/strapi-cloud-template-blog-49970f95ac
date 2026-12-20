@@ -6,16 +6,20 @@
  * a second group stage, whose places (`sources`) become their teams once the first stage is decided. Matches that
  * are live or finished are never changed; for the others the teams follow their sources, so a corrected result
  * upstream also corrects (or clears) the teams downstream.
+ * A Freilos (source `{ type: 'bye' }`, set by the admin) lets the other side through without playing; the loser
+ * of such a walkover is a Freilos again (`homeBye`/`awayBye` on the match). In a group, a place with a Freilos
+ * drops out: its matches are not played and it is not in the table.
  */
 
-const { decidedTeam, rankBest, rankTeams } = require('./standings');
+const { decidedTeam, isBye, rankBest, rankTeams, settledWithoutPlay, walkover } = require('./standings');
 
 /**
  * tournament: { scoring, tiebreakers, eventTypes, seed }
  * groups: [{ id, name, stage, teams: [id], sources: [source] | null }]
  * matches: [{ key, stage, group, homeTeam, awayTeam, homeSource, awaySource, status, … }]
- * Returns the group tables ({ group, stage, complete, rows, sources (while the places are open) }), the match
- * updates [{ key, homeTeam, awayTeam }] and the group updates [{ id, teams }].
+ * Returns the group tables ({ group, stage, complete, rows, places (team per place of a second group stage),
+ * sources (while the places are open) }), the match updates [{ key, homeTeam, awayTeam }] and the group updates
+ * [{ id, teams }]. The matches get their teams and `homeBye`/`awayBye` in place.
  */
 function resolve(tournament, groups, matches) {
   const options = { scoring: tournament.scoring, tiebreakers: tournament.tiebreakers, eventTypes: tournament.eventTypes, seed: tournament.seed };
@@ -35,6 +39,8 @@ function resolve(tournament, groups, matches) {
     switch (source.type) {
       case 'team':
         return source.team;
+      case 'bye':
+        return null;
       case 'group': {
         const table = tables.get(source.group);
         return table?.complete ? (table.rows[source.rank - 1]?.team ?? null) : null;
@@ -60,24 +66,42 @@ function resolve(tournament, groups, matches) {
   for (const group of [...groups.filter((entry) => !entry.sources), ...groups.filter((entry) => entry.sources)]) {
     const groupMatches = matches.filter((match) => match.group === group.id);
     let teams = group.teams;
+    let places = null;
     if (group.sources) {
-      const placed = group.sources.map((source) => teamOf(source, null));
-      teams = placed.every(Boolean) ? placed : [];
+      // A place with a Freilos stays empty: the group plays without it.
+      places = group.sources.map((source) => teamOf(source, null));
+      const playing = places.filter((_, index) => group.sources[index]?.type !== 'bye');
+      teams = playing.every(Boolean) ? playing : [];
       if (teams.join() !== group.teams.join()) groupUpdates.push({ id: group.id, teams });
     }
     tables.set(group.name, {
       group: group.name,
       stage: group.stage,
-      complete: teams.length > 0 && groupMatches.length > 0 && groupMatches.every((match) => match.status === 'finished'),
+      complete:
+        teams.length > 0 &&
+        groupMatches.length > 0 &&
+        groupMatches.every((match) => match.status === 'finished' || settledWithoutPlay(match)),
       rows: rankTeams(teams, groupMatches, options),
+      ...(places ? { places } : {}),
       ...(group.sources && !teams.length ? { sources: group.sources } : {}),
     });
   }
 
   const updates = [];
   // Matches are in play order, so a match's sources are resolved before the match itself.
+  // A side is a Freilos when the admin set one, or when it takes the loser of a walkover or anyone from a match
+  // without play on both sides.
+  const byeOf = (source) => {
+    if (source?.type === 'bye') return true;
+    if (source?.type !== 'winner' && source?.type !== 'loser') return false;
+    const upstream = byKey.get(source.key);
+    if (!upstream) return false;
+    return (isBye(upstream, 'home') && isBye(upstream, 'away')) || (source.type === 'loser' && Boolean(walkover(upstream)));
+  };
   for (const match of matches) {
     if (!match.homeSource && !match.awaySource) continue;
+    match.homeBye = byeOf(match.homeSource);
+    match.awayBye = byeOf(match.awaySource);
     if (match.status === 'live' || match.status === 'finished') continue;
     const homeTeam = match.homeSource ? teamOf(match.homeSource, match) : match.homeTeam;
     const awayTeam = match.awaySource ? teamOf(match.awaySource, match) : match.awayTeam;

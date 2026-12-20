@@ -34,8 +34,34 @@ function outcome(match) {
   return 'draw';
 }
 
-/** Team id of the winner (or loser) of a decided match, otherwise null. */
+/**
+ * A KO side without an opponent: a Freilos the admin set (`{ type: 'bye' }`), or one that follows from another
+ * Freilos (`homeBye`/`awayBye`, set by the advancement).
+ */
+const isBye = (match, side) => Boolean(match[`${side}Bye`] ?? match[`${side}Source`]?.type === 'bye');
+
+/** 'home' | 'away' for a match whose other side is a Freilos: that side goes through without playing. */
+function walkover(match) {
+  if (match.group || match.status === 'live' || match.status === 'finished') return null;
+  const homeBye = isBye(match, 'home');
+  const awayBye = isBye(match, 'away');
+  if (homeBye && !awayBye && match.awayTeam) return 'away';
+  if (awayBye && !homeBye && match.homeTeam) return 'home';
+  return null;
+}
+
+/** A match that is not played: a walkover, a Freilos on both sides, or a group match against a Freilos. */
+const settledWithoutPlay = (match) => {
+  const homeBye = isBye(match, 'home');
+  const awayBye = isBye(match, 'away');
+  if (match.group) return homeBye || awayBye;
+  return Boolean(walkover(match)) || (homeBye && awayBye);
+};
+
+/** Team id of the winner (or loser) of a decided match, otherwise null. A walkover has a winner and no loser. */
 function decidedTeam(match, which = 'winner') {
+  const free = walkover(match);
+  if (free) return which === 'winner' ? match[`${free}Team`] : null;
   const result = outcome(match);
   if (result !== 'home' && result !== 'away') return null;
   const winnerSide = result;
@@ -263,6 +289,9 @@ module.exports = {
   withDefaults,
   outcome,
   decidedTeam,
+  isBye,
+  walkover,
+  settledWithoutPlay,
   tally,
   rankTeams,
   rankBest,

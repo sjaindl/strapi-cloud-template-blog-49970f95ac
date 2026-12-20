@@ -477,7 +477,9 @@ in `src/utils/tournament` (unit tests: `npm test`). The website app is built in 
    `find`/`findOne` on tournaments and creates the role **Turnier-Admin** with all tournament actions and the role
    **Kantine** (only the Kantinenwertung: drinks, bookings, storno). Safe to re-run; run it again after new tournament
    actions are added. (Admin app: `overview` was added for the tournament list; the Kantinenwertung added
-   `canteenOverview`, `canteen`, `canteenBook`, `canteenStorno` and the `tournament-drink` actions.)
+   `canteenOverview`, `canteen`, `canteenBook`, `canteenStorno` and the `tournament-drink` actions; the KO changes after
+   the draw added `knockoutSwap`, `knockoutSlot`, `knockoutReset`; the Zwischenrunde changes added `groupSwap`,
+   `groupPlace`, `groupReset`.)
 3. CORS: if `.env` sets `CORS_ORIGINS`, add `https://spielplan.hvtdpstainz.at,https://spielplan-admin.hvtdpstainz.at`
    (the defaults in `config/middlewares.js` already contain them), then restart.
 4. Admin accounts: Strapi admin → Content Manager → User → *Create new entry*: username, e-mail, password,

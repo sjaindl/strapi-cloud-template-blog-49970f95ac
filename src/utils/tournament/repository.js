@@ -6,11 +6,14 @@
  * events. The rules themselves live in the pure modules next to this one.
  */
 
-const { computeStats, rankBest, withDefaults } = require('./standings');
+const { computeStats, isBye, rankBest, settledWithoutPlay, walkover, withDefaults } = require('./standings');
 const { draw, sourceLabel, swapLots } = require('./structure');
 const { buildPlan } = require('./plan');
 const { schedule, viennaTime } = require('./schedule');
 const { resolve } = require('./advance');
+const { resetSlot, setSlot, swapSlots } = require('./knockout');
+const { resetPlace, setPlace, swapPlaces } = require('./group-places');
+const { manual } = require('./sources');
 const { preset } = require('./presets');
 const { canteenTable, publicCanteen } = require('./canteen');
 const bus = require('./bus');
@@ -143,7 +146,28 @@ function snapshot(data, { admin = false } = {}) {
   const { tables } = resolve(settings, groups, matches);
   const teamNames = new Map(data.teams.map((team) => [team.documentId, team.name]));
   const byKey = new Map(matches.map((match) => [match.key, match]));
-  const side = (team, source) => ({ team, label: team ? teamNames.get(team) ?? '' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)) });
+  // A KO side: its team, or what it waits for ("1. Gruppe A", "Freilos"); `manual` after a change by the admin.
+  const side = (match, which) => {
+    const team = match[`${which}Team`];
+    const source = match[`${which}Source`];
+    const bye = isBye(match, which);
+    return {
+      team,
+      label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
+      ...(bye ? { bye: true } : {}),
+      ...(manual(source) ? { manual: true } : {}),
+    };
+  };
+
+  const place = (source, team) => {
+    const bye = source?.type === 'bye';
+    return {
+      team: team ?? null,
+      label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
+      ...(bye ? { bye: true } : {}),
+      ...(manual(source) ? { manual: true } : {}),
+    };
+  };
 
   return {
     version: bus.version(tournament.documentId),
@@ -207,14 +231,19 @@ function snapshot(data, { admin = false } = {}) {
               sequence: admin ? drawState.sequence : drawState.sequence.slice(0, drawState.revealed),
             }
           : null,
-        groups: stageTables.map((table) => ({
-          id: groups.find((group) => group.name === table.group)?.id,
-          name: table.group,
-          complete: table.complete,
-          rows: table.rows,
-          // A group of the second stage before its teams are known: its places ("1. Gruppe A").
-          placeholders: table.sources ? table.sources.map((source) => sourceLabel(source, byKey)) : null,
-        })),
+        groups: stageTables.map((table) => {
+          const group = groups.find((entry) => entry.name === table.group);
+          return {
+            id: group?.id,
+            name: table.group,
+            complete: table.complete,
+            rows: table.rows,
+            // A group of the second stage before its teams are known: its places ("1. Gruppe A").
+            placeholders: table.sources ? table.sources.map((source) => sourceLabel(source, byKey)) : null,
+            // For the admin: every place with its team so far; `manual` after a change, `bye` for a Freilos.
+            ...(admin && group?.sources ? { places: group.sources.map((source, index) => place(source, table.places?.[index])) } : {}),
+          };
+        }),
         best:
           stage.type === 'groups' && stage.advanceBest > 0 && stageTables.length > 1
             ? { rank: stage.advancePerGroup + 1, count: stage.advanceBest, rows: rankBest(stageTables, stage.advancePerGroup + 1, settings.seed) }
@@ -232,8 +261,9 @@ function snapshot(data, { admin = false } = {}) {
       duration: match.duration,
       roundName: match.roundName,
       label: match.label,
-      home: side(match.homeTeam, match.homeSource),
-      away: side(match.awayTeam, match.awaySource),
+      home: side(match, 'home'),
+      away: side(match, 'away'),
+      walkover: walkover(match),
       scheduledAt: match.scheduledAt,
       field: match.field,
       status: match.status,
@@ -287,7 +317,7 @@ async function advance(strapi, tournamentId) {
 
     const { status } = data.tournament;
     const started = matches.some((match) => match.status !== 'scheduled');
-    const done = matches.every((match) => match.status === 'finished');
+    const done = matches.every((match) => match.status === 'finished' || settledWithoutPlay(match));
     const next = done ? 'finished' : started && ['drawn', 'finished'].includes(status) ? 'running' : null;
     if (next && next !== status) {
       await strapi.documents(UID.tournament).update({ documentId: tournamentId, data: { status: next } });
@@ -361,7 +391,8 @@ function withDeps(matches, groups) {
   const sourceStage = (source) =>
     source.type === 'group' ? stageOfGroup.get(source.group) : source.type === 'best' ? (source.stage ?? firstGroupStage) : null;
   return matches.map((match) => {
-    const sources = [match.homeSource, match.awaySource].filter(Boolean);
+    // A slot the admin changed still waits for what it was planned with.
+    const sources = [match.homeSource, match.awaySource].flatMap((source) => [source, source?.replaces]).filter(Boolean);
     const stages = new Set(sources.map(sourceStage).filter((stage) => stage && stage !== match.stage));
     return {
       ...match,
@@ -477,6 +508,54 @@ async function confirmDraw(strapi, tournamentId) {
 }
 
 const started = (data) => data.matches.some((match) => match.status !== 'scheduled');
+
+/**
+ * Applies a manual change to the planned places (KO slots, see knockout.js; places of a second group stage, see
+ * group-places.js) and fills in the teams that follow from it. `edit` gets the engine matches and groups, the
+ * group tables and the team ids and returns the source changes per match and group.
+ */
+async function editPlan(strapi, tournamentId, edit) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  let changes;
+  try {
+    const matches = engineMatches(data);
+    const groups = engineGroups(data);
+    const { tables } = resolve(rules(data.tournament), groups, matches);
+    changes = edit({ matches, groups, tables, teams: data.teams.map((team) => team.documentId) });
+  } catch (error) {
+    if (error instanceof TournamentError) throw error;
+    throw new TournamentError(error.message, 400);
+  }
+  advancing.add(tournamentId);
+  try {
+    await strapi.db.transaction(async () => {
+      for (const update of changes.groups ?? []) await strapi.documents(UID.group).update({ documentId: update.id, data: update.data });
+      for (const update of changes.matches ?? []) await strapi.documents(UID.match).update({ documentId: update.id, data: update.data });
+    });
+  } finally {
+    advancing.delete(tournamentId);
+  }
+  try {
+    await advance(strapi, tournamentId);
+  } finally {
+    bus.changed(tournamentId);
+  }
+}
+
+const swapKnockout = (strapi, tournamentId, a, b) =>
+  editPlan(strapi, tournamentId, ({ matches }) => ({ matches: swapSlots(matches, a, b) }));
+const setKnockoutSlot = (strapi, tournamentId, slot, team) =>
+  editPlan(strapi, tournamentId, ({ matches, teams }) => ({ matches: setSlot(matches, teams, slot, team) }));
+const resetKnockoutSlot = (strapi, tournamentId, slot) =>
+  editPlan(strapi, tournamentId, ({ matches }) => ({ matches: resetSlot(matches, slot) }));
+
+const swapGroupPlaces = (strapi, tournamentId, a, b) =>
+  editPlan(strapi, tournamentId, ({ groups, matches }) => swapPlaces(groups, matches, a, b));
+const setGroupPlace = (strapi, tournamentId, place, team) =>
+  editPlan(strapi, tournamentId, ({ groups, matches, tables, teams }) => setPlace(groups, matches, tables, teams, place, team));
+const resetGroupPlace = (strapi, tournamentId, place) =>
+  editPlan(strapi, tournamentId, ({ groups, matches }) => resetPlace(groups, matches, place));
 
 /** Deletes the groups and matches and clears the draw (only before the first match has started). */
 async function resetDraw(strapi, tournamentId) {
@@ -751,6 +830,12 @@ module.exports = {
   isAdvancing,
   startDraw,
   stepDraw,
+  swapKnockout,
+  setKnockoutSlot,
+  resetKnockoutSlot,
+  swapGroupPlaces,
+  setGroupPlace,
+  resetGroupPlace,
   swapDraw,
   confirmDraw,
   resetDraw,
