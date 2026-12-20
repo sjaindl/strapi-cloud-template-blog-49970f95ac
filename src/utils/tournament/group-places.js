@@ -17,7 +17,7 @@ function placeOf(groups, matches, place) {
   const group = groups.find((entry) => entry.id === place?.group);
   if (!group) throw new Error('Gruppe nicht gefunden.');
   if (!group.sources) throw new Error('Nur die Plätze einer Zwischenrunde lassen sich so ändern.');
-  const index = Number(place.index);
+  const index = place.index;
   if (!Number.isInteger(index) || index < 0 || index >= group.sources.length) throw new Error('Ungültiger Platz.');
   if (matches.some((match) => match.stage === group.stage && match.status !== 'scheduled')) {
     throw new Error('Die Zwischenrunde hat schon begonnen.');
@@ -72,23 +72,30 @@ function swapPlaces(groups, matches, a, b) {
 }
 
 /**
- * Puts a team (documentId) or a Freilos (`'bye'`) into a place. `tables` are the group tables of `resolve()`,
- * whose `places` tell the team each place holds so far.
+ * Puts a team (documentId) or a Freilos (`'bye'`) into a place, once every other place of the stage is known.
+ * `tables` are the group tables of `resolve()`, whose `places` and `byes` tell what each place holds so far.
  */
 function setPlace(groups, matches, tables, teams, place, team) {
   const target = placeOf(groups, matches, place);
   const current = target.group.sources[target.index];
   if (team === 'bye') return changes(groups, matches, [{ ...target, source: placed({ type: 'bye' }, original(current)) }]);
   if (!teams.includes(team)) throw new Error('Team nicht im Turnier.');
-  const taken = groups.some((group) => {
-    if (group.stage !== target.group.stage) return false;
-    const places = tables.find((table) => table.group === group.name)?.places ?? [];
-    return group.sources.some(
-      (source, index) =>
-        !(group === target.group && index === target.index) &&
-        (source?.type === 'team' ? source.team : places[index]) === team
-    );
-  });
+  const others = groups
+    .filter((group) => group.stage === target.group.stage)
+    .flatMap((group) => {
+      const table = tables.find((entry) => entry.group === group.name);
+      return group.sources
+        .map((source, index) => ({
+          team: source?.type === 'team' ? source.team : (table?.places?.[index] ?? null),
+          bye: source?.type === 'bye' || Boolean(table?.byes?.[index]),
+          target: group === target.group && index === target.index,
+        }))
+        .filter((entry) => !entry.target);
+    });
+  if (others.some((entry) => !entry.team && !entry.bye)) {
+    throw new Error('Ein Team lässt sich erst einsetzen, wenn alle Plätze der Runde feststehen.');
+  }
+  const taken = others.some((entry) => entry.team === team);
   if (taken) throw new Error('Das Team spielt in dieser Runde schon.');
   return changes(groups, matches, [{ ...target, source: placed({ type: 'team', team }, original(current)) }]);
 }

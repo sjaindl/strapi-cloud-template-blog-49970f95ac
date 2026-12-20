@@ -146,28 +146,15 @@ function snapshot(data, { admin = false } = {}) {
   const { tables } = resolve(settings, groups, matches);
   const teamNames = new Map(data.teams.map((team) => [team.documentId, team.name]));
   const byKey = new Map(matches.map((match) => [match.key, match]));
-  // A KO side: its team, or what it waits for ("1. Gruppe A", "Freilos"); `manual` after a change by the admin.
-  const side = (match, which) => {
-    const team = match[`${which}Team`];
-    const source = match[`${which}Source`];
-    const bye = isBye(match, which);
-    return {
-      team,
-      label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
-      ...(bye ? { bye: true } : {}),
-      ...(manual(source) ? { manual: true } : {}),
-    };
-  };
-
-  const place = (source, team) => {
-    const bye = source?.type === 'bye';
-    return {
-      team: team ?? null,
-      label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
-      ...(bye ? { bye: true } : {}),
-      ...(manual(source) ? { manual: true } : {}),
-    };
-  };
+  // A KO side or a place of a second group stage: its team, or what it waits for ("1. Gruppe A", "Freilos");
+  // `manual` after a change by the admin.
+  const entry = (team, source, bye) => ({
+    team: team ?? null,
+    label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
+    ...(bye ? { bye: true } : {}),
+    ...(manual(source) ? { manual: true } : {}),
+  });
+  const side = (match, which) => entry(match[`${which}Team`], match[`${which}Source`], isBye(match, which));
 
   return {
     version: bus.version(tournament.documentId),
@@ -241,7 +228,9 @@ function snapshot(data, { admin = false } = {}) {
             // A group of the second stage before its teams are known: its places ("1. Gruppe A").
             placeholders: table.sources ? table.sources.map((source) => sourceLabel(source, byKey)) : null,
             // For the admin: every place with its team so far; `manual` after a change, `bye` for a Freilos.
-            ...(admin && group?.sources ? { places: group.sources.map((source, index) => place(source, table.places?.[index])) } : {}),
+            ...(admin && group?.sources
+              ? { places: group.sources.map((source, index) => entry(table.places?.[index], source, Boolean(table.byes?.[index]))) }
+              : {}),
           };
         }),
         best:
@@ -287,43 +276,68 @@ const teamRef = (team) => ({ id: team.documentId, name: team.name });
 const engineBookings = (data) =>
   (data.bookings ?? []).map((booking) => ({ team: id(booking.team), quantity: booking.quantity, price: Number(booking.price) }));
 
-// Tournaments whose KO teams are being updated right now: their own match updates must not start another run.
-const advancing = new Set();
-const isAdvancing = (tournament) => advancing.has(tournament);
+// Tournaments whose groups and matches are being written in bulk right now (draw, admin edit): their updates must
+// not start an advancement each. Counted, as several writers may overlap.
+const holds = new Map();
+const hold = (tournament) => holds.set(tournament, (holds.get(tournament) ?? 0) + 1);
+const release = (tournament) => {
+  const count = (holds.get(tournament) ?? 1) - 1;
+  if (count > 0) holds.set(tournament, count);
+  else holds.delete(tournament);
+};
+const isAdvancing = (tournament) => holds.has(tournament);
 
 /**
- * Writes the KO teams that follow from the current results and moves the tournament status along
- * (drawn → running with the first started match, running → finished when every match is finished).
+ * Writes the teams that `resolve()` worked out for the engine `matches` and `groups` (resolved in place) and moves
+ * the tournament status along (drawn → running with the first started match, running → finished when every match
+ * is finished or settled without play).
  */
-async function advance(strapi, tournamentId) {
-  if (!tournamentId || advancing.has(tournamentId)) return;
-  advancing.add(tournamentId);
-  try {
-    const data = await loadById(strapi, tournamentId);
-    if (!data || !data.matches.length) return;
-    const matches = engineMatches(data);
-    const { updates, groupUpdates } = resolve(rules(data.tournament), engineGroups(data), matches);
-    // Teams of the second group stage, once the first one has placed them.
-    for (const update of groupUpdates) {
-      await strapi.documents(UID.group).update({ documentId: update.id, data: { teams: update.teams } });
-    }
-    const byKey = new Map(matches.map((match) => [match.key, match]));
-    for (const update of updates) {
-      await strapi.documents(UID.match).update({
-        documentId: byKey.get(update.key).id,
-        data: { homeTeam: update.homeTeam, awayTeam: update.awayTeam },
-      });
-    }
+async function writeResolved(strapi, data, matches, { updates, groupUpdates }) {
+  // Teams of the second group stage, once the first one has placed them.
+  for (const update of groupUpdates) {
+    await strapi.documents(UID.group).update({ documentId: update.id, data: { teams: update.teams } });
+  }
+  const byKey = new Map(matches.map((match) => [match.key, match]));
+  for (const update of updates) {
+    await strapi.documents(UID.match).update({
+      documentId: byKey.get(update.key).id,
+      data: { homeTeam: update.homeTeam, awayTeam: update.awayTeam },
+    });
+  }
 
-    const { status } = data.tournament;
-    const started = matches.some((match) => match.status !== 'scheduled');
-    const done = matches.every((match) => match.status === 'finished' || settledWithoutPlay(match));
-    const next = done ? 'finished' : started && ['drawn', 'finished'].includes(status) ? 'running' : null;
-    if (next && next !== status) {
-      await strapi.documents(UID.tournament).update({ documentId: tournamentId, data: { status: next } });
-    }
+  const { status } = data.tournament;
+  const started = matches.some((match) => match.status !== 'scheduled');
+  const done = matches.every((match) => match.status === 'finished' || settledWithoutPlay(match));
+  const next = done ? 'finished' : started && ['drawn', 'finished'].includes(status) ? 'running' : null;
+  if (next && next !== status) {
+    await strapi.documents(UID.tournament).update({ documentId: data.tournament.documentId, data: { status: next } });
+  }
+}
+
+// Advancements running right now, and those asked for again meanwhile (they run once more with the new data). An
+// advancement's own writes ask for it again too; that run finds nothing left to change.
+const running = new Set();
+const rerun = new Set();
+
+/** Writes the teams that follow from the current results and moves the tournament status along. */
+async function advance(strapi, tournamentId) {
+  if (!tournamentId) return;
+  if (running.has(tournamentId)) {
+    rerun.add(tournamentId);
+    return;
+  }
+  running.add(tournamentId);
+  try {
+    do {
+      rerun.delete(tournamentId);
+      const data = await loadById(strapi, tournamentId);
+      if (!data || !data.matches.length) return;
+      const matches = engineMatches(data);
+      await writeResolved(strapi, data, matches, resolve(rules(data.tournament), engineGroups(data), matches));
+    } while (rerun.has(tournamentId));
   } finally {
-    advancing.delete(tournamentId);
+    rerun.delete(tournamentId);
+    running.delete(tournamentId);
   }
 }
 
@@ -455,7 +469,7 @@ async function confirmDraw(strapi, tournamentId) {
   }
   const slots = planTimes(plan.matches, data.tournament);
 
-  advancing.add(tournamentId);
+  hold(tournamentId);
   try {
     await strapi.db.transaction(async () => {
       const groupIds = new Map();
@@ -501,7 +515,7 @@ async function confirmDraw(strapi, tournamentId) {
       }
     });
   } finally {
-    advancing.delete(tournamentId);
+    release(tournamentId);
     bus.changed(tournamentId);
   }
   return { groups: plan.groups.length, matches: plan.matches.length };
@@ -517,28 +531,33 @@ const started = (data) => data.matches.some((match) => match.status !== 'schedul
 async function editPlan(strapi, tournamentId, edit) {
   const data = await loadById(strapi, tournamentId);
   if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  const settings = rules(data.tournament);
   let changes;
   try {
     const matches = engineMatches(data);
     const groups = engineGroups(data);
-    const { tables } = resolve(rules(data.tournament), groups, matches);
+    const { tables } = resolve(settings, groups, matches);
     changes = edit({ matches, groups, tables, teams: data.teams.map((team) => team.documentId) });
   } catch (error) {
     if (error instanceof TournamentError) throw error;
     throw new TournamentError(error.message, 400);
   }
-  advancing.add(tournamentId);
+  // The teams that follow from the new sources; `resolve()` changes its input, so on fresh engine data.
+  const matches = engineMatches(data);
+  const groups = engineGroups(data);
+  for (const update of changes.matches ?? []) Object.assign(matches.find((match) => match.id === update.id), update.data);
+  for (const update of changes.groups ?? []) Object.assign(groups.find((group) => group.id === update.id), update.data);
+  const resolved = resolve(settings, groups, matches);
+
+  hold(tournamentId);
   try {
     await strapi.db.transaction(async () => {
       for (const update of changes.groups ?? []) await strapi.documents(UID.group).update({ documentId: update.id, data: update.data });
       for (const update of changes.matches ?? []) await strapi.documents(UID.match).update({ documentId: update.id, data: update.data });
+      await writeResolved(strapi, data, matches, resolved);
     });
   } finally {
-    advancing.delete(tournamentId);
-  }
-  try {
-    await advance(strapi, tournamentId);
-  } finally {
+    release(tournamentId);
     bus.changed(tournamentId);
   }
 }
@@ -562,7 +581,7 @@ async function resetDraw(strapi, tournamentId) {
   const data = await loadById(strapi, tournamentId);
   if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
   if (started(data)) throw new TournamentError('Es wurden schon Spiele gestartet.');
-  advancing.add(tournamentId);
+  hold(tournamentId);
   try {
     await strapi.db.transaction(async () => {
       for (const match of data.matches) await strapi.documents(UID.match).delete({ documentId: match.documentId });
@@ -573,7 +592,7 @@ async function resetDraw(strapi, tournamentId) {
       }
     });
   } finally {
-    advancing.delete(tournamentId);
+    release(tournamentId);
     bus.changed(tournamentId);
   }
 }
@@ -617,9 +636,17 @@ async function importRegistrations(strapi, tournamentId) {
 }
 
 async function loadMatch(strapi, documentId) {
-  const match = await strapi.documents(UID.match).findOne({ documentId, populate: { events: true, tournament: { populate: { eventTypes: true } } } });
+  const match = await strapi.documents(UID.match).findOne({
+    documentId,
+    populate: { events: true, homeTeam: { fields: ['documentId'] }, awayTeam: { fields: ['documentId'] }, tournament: { populate: { eventTypes: true } } },
+  });
   if (!match) throw new TournamentError('Spiel nicht gefunden.', 404);
   return match;
+}
+
+/** A scheduled match goes live only with both teams: not a walkover, not against a Freilos, not while a team is open. */
+function startable(match) {
+  if (match.status === 'scheduled' && (!match.homeTeam || !match.awayTeam)) throw new TournamentError('Das Spiel hat noch keine zwei Teams.', 400);
 }
 
 const keepEvents = (events) => events.map(({ id: eventId, type, side, player, minute }) => ({ id: eventId, type, side, player, minute }));
@@ -638,6 +665,7 @@ async function addEvent(strapi, matchId, { type, side, player, minute }) {
   const match = await loadMatch(strapi, matchId);
   if (!(match.tournament.eventTypes ?? []).some((entry) => entry.key === type)) throw new TournamentError('Unbekannter Ereignistyp.', 400);
   if (side !== 'home' && side !== 'away') throw new TournamentError('Seite muss home oder away sein.', 400);
+  startable(match);
   const event = {
     type,
     side,
@@ -682,6 +710,7 @@ function capped(elapsed, before, at) {
  */
 async function clock(strapi, matchId, action, at) {
   const match = await loadMatch(strapi, matchId);
+  if (action === 'start') startable(match);
   const now = new Date();
   const running = match.clockStartedAt ? Math.round((now - new Date(match.clockStartedAt)) / 1000) : 0;
   const data =

@@ -10,6 +10,7 @@
  */
 
 const { manual, original, sameSource, placed } = require('./sources');
+const { isBye } = require('./standings');
 
 const SIDES = ['home', 'away'];
 
@@ -21,6 +22,14 @@ function slotOf(matches, slot) {
   if (!match) throw new Error('Spiel nicht gefunden.');
   if (match.group) throw new Error('Nur Spiele der KO-Runde lassen sich so ändern.');
   if (match.status !== 'scheduled') throw new Error('Das Spiel läuft schon oder ist beendet.');
+  // A walkover is never played; it stays open until the match its teams go on to has started.
+  const feeds = (source) => (source?.type === 'winner' || source?.type === 'loser') && source.key === match.key;
+  const next = matches.some(
+    (entry) =>
+      entry.status !== 'scheduled' &&
+      SIDES.some((side) => feeds(sourceOf(entry, side)) || feeds(sourceOf(entry, side)?.replaces))
+  );
+  if (next) throw new Error('Das folgende Spiel läuft schon oder ist beendet.');
   return { match, side: slot.side };
 }
 
@@ -65,6 +74,14 @@ function setSlot(matches, teams, slot, team) {
   const current = sourceOf(target.match, target.side);
   if (team === 'bye') return changes([{ ...target, source: placed({ type: 'bye' }, original(current)) }]);
   if (!teams.includes(team)) throw new Error('Team nicht im Turnier.');
+  // Only once the round is known, so the team cannot turn up in another slot later.
+  const open = matches.some(
+    (match) =>
+      !match.group &&
+      sameRound(match, target.match) &&
+      SIDES.some((side) => !(match === target.match && side === target.side) && !teamIn(match, side) && !isBye(match, side))
+  );
+  if (open) throw new Error('Ein Team lässt sich erst einsetzen, wenn alle Plätze der Runde feststehen.');
   const taken = matches.some(
     (match) =>
       !match.group &&
@@ -99,4 +116,4 @@ function resetSlot(matches, slot) {
   return changes(edits);
 }
 
-module.exports = { manual, original, swapSlots, setSlot, resetSlot };
+module.exports = { swapSlots, setSlot, resetSlot };

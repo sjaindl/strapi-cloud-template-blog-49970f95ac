@@ -8,7 +8,8 @@
  * upstream also corrects (or clears) the teams downstream.
  * A Freilos (source `{ type: 'bye' }`, set by the admin) lets the other side through without playing; the loser
  * of such a walkover is a Freilos again (`homeBye`/`awayBye` on the match). In a group, a place with a Freilos
- * drops out: its matches are not played and it is not in the table.
+ * drops out: its matches are not played and it is not in the table. A rank that a decided group (or stage) does not
+ * have, because a place dropped out, is a Freilos as well.
  */
 
 const { decidedTeam, isBye, rankBest, rankTeams, settledWithoutPlay, walkover } = require('./standings');
@@ -18,7 +19,7 @@ const { decidedTeam, isBye, rankBest, rankTeams, settledWithoutPlay, walkover } 
  * groups: [{ id, name, stage, teams: [id], sources: [source] | null }]
  * matches: [{ key, stage, group, homeTeam, awayTeam, homeSource, awaySource, status, … }]
  * Returns the group tables ({ group, stage, complete, rows, places (team per place of a second group stage),
- * sources (while the places are open) }), the match updates [{ key, homeTeam, awayTeam }] and the group updates
+ * byes (per place: drops out), sources (while the places are open) }), the match updates [{ key, homeTeam, awayTeam }] and the group updates
  * [{ id, teams }]. The matches get their teams and `homeBye`/`awayBye` in place.
  */
 function resolve(tournament, groups, matches) {
@@ -61,16 +62,39 @@ function resolve(tournament, groups, matches) {
     }
   };
 
+  // A group or "best" source that is decided but names a rank nobody holds (a place of the group dropped out).
+  const missing = (source, match) => {
+    if (source?.type === 'group') {
+      const table = tables.get(source.group);
+      return Boolean(table?.complete) && table.rows.length < source.rank;
+    }
+    if (source?.type === 'best') {
+      const stageTables = stageGroups(groupStageOf(source, match));
+      if (!stageTables.length || !stageTables.every((table) => table.complete)) return false;
+      return rankBest(stageTables, source.rank, tournament.seed).length < source.index;
+    }
+    return false;
+  };
+  // A side or place without a team: a Freilos the admin set, or a rank nobody holds.
+  const dropped = (source, match) => source?.type === 'bye' || missing(source, match);
+
   // The first group stage, then the groups whose teams come from it.
   const groupUpdates = [];
   for (const group of [...groups.filter((entry) => !entry.sources), ...groups.filter((entry) => entry.sources)]) {
     const groupMatches = matches.filter((match) => match.group === group.id);
     let teams = group.teams;
     let places = null;
+    let byes = null;
     if (group.sources) {
       // A place with a Freilos stays empty: the group plays without it.
       places = group.sources.map((source) => teamOf(source, null));
-      const playing = places.filter((_, index) => group.sources[index]?.type !== 'bye');
+      byes = group.sources.map((source) => dropped(source, null));
+      const playing = places.filter((_, index) => !byes[index]);
+      // Its matches are settled without play before the table is checked for completeness.
+      for (const match of groupMatches) {
+        match.homeBye = dropped(match.homeSource, null);
+        match.awayBye = dropped(match.awaySource, null);
+      }
       teams = playing.every(Boolean) ? playing : [];
       if (teams.join() !== group.teams.join()) groupUpdates.push({ id: group.id, teams });
     }
@@ -82,17 +106,17 @@ function resolve(tournament, groups, matches) {
         groupMatches.length > 0 &&
         groupMatches.every((match) => match.status === 'finished' || settledWithoutPlay(match)),
       rows: rankTeams(teams, groupMatches, options),
-      ...(places ? { places } : {}),
+      ...(places ? { places, byes } : {}),
       ...(group.sources && !teams.length ? { sources: group.sources } : {}),
     });
   }
 
   const updates = [];
   // Matches are in play order, so a match's sources are resolved before the match itself.
-  // A side is a Freilos when the admin set one, or when it takes the loser of a walkover or anyone from a match
-  // without play on both sides.
-  const byeOf = (source) => {
-    if (source?.type === 'bye') return true;
+  // A side is a Freilos when the admin set one, when it takes a rank nobody holds, or when it takes the loser of a
+  // walkover or anyone from a match without play on both sides.
+  const byeOf = (source, match) => {
+    if (dropped(source, match)) return true;
     if (source?.type !== 'winner' && source?.type !== 'loser') return false;
     const upstream = byKey.get(source.key);
     if (!upstream) return false;
@@ -100,8 +124,8 @@ function resolve(tournament, groups, matches) {
   };
   for (const match of matches) {
     if (!match.homeSource && !match.awaySource) continue;
-    match.homeBye = byeOf(match.homeSource);
-    match.awayBye = byeOf(match.awaySource);
+    match.homeBye = byeOf(match.homeSource, match);
+    match.awayBye = byeOf(match.awaySource, match);
     if (match.status === 'live' || match.status === 'finished') continue;
     const homeTeam = match.homeSource ? teamOf(match.homeSource, match) : match.homeTeam;
     const awayTeam = match.awaySource ? teamOf(match.awaySource, match) : match.awayTeam;

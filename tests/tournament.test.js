@@ -468,6 +468,28 @@ describe('plan and advancement', () => {
       assert.ok(matches.every((match) => match.status === 'finished' || settledWithoutPlay(match)));
     });
 
+    it('puts a team into a slot only once every slot of the round is known', () => {
+      const { groups, matches } = setup();
+      for (const match of matches) match.id = match.key;
+      resolve(tournament, groups, matches);
+      const [first] = matches.filter((match) => match.roundName === 'Viertelfinale');
+      assert.throws(() => setSlot(matches, ids, { match: first.id, side: 'home' }, ids[0]), /erst einsetzen/);
+      apply(matches, setSlot(matches, ids, { match: first.id, side: 'home' }, 'bye'));
+    });
+
+    it('keeps a walkover open only until the match it feeds has started', () => {
+      const { groups, matches, quarters } = ko();
+      const [first, second] = quarters;
+      apply(matches, setSlot(matches, ids, { match: first.id, side: 'home' }, 'bye'));
+      resolve(tournament, groups, matches);
+      const semi = matches.find((match) => match.homeSource?.key === first.key || match.awaySource?.key === first.key);
+      assert.doesNotThrow(() => resetSlot(matches, { match: first.id, side: 'home' }));
+      semi.status = 'live';
+      assert.throws(() => resetSlot(matches, { match: first.id, side: 'home' }), /folgende Spiel/);
+      assert.throws(() => setSlot(matches, ids, { match: first.id, side: 'away' }, 'bye'), /folgende Spiel/);
+      assert.throws(() => swapSlots(matches, { match: first.id, side: 'away' }, { match: second.id, side: 'away' }), /folgende Spiel/);
+    });
+
     it('resets a slot and undoes the swap it was part of', () => {
       const { groups, matches, quarters } = ko();
       const [first, second] = quarters;
@@ -704,6 +726,50 @@ describe('two group stages', () => {
       assert.equal(table.complete, true);
       assert.equal(table.rows.length, 3);
       assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Finalrunde', index: 1 }, 'bye'), /begonnen/);
+    });
+
+    it('puts a team into a place only once every place of the stage is known', () => {
+      const { groups, matches } = setup();
+      const { tables } = resolve(tournament, groups, matches);
+      assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Gruppe C', index: 1 }, ids[0]), /erst einsetzen/);
+      assert.doesNotThrow(() => swapPlaces(groups, matches, { group: 'Gruppe C', index: 1 }, { group: 'Gruppe D', index: 1 }));
+    });
+
+    it('refuses a place without a whole number as index', () => {
+      const { groups, matches, tables } = decided();
+      for (const index of [null, '', false, '1', 0.5]) {
+        assert.throws(() => setPlace(groups, matches, tables, ids, { group: 'Gruppe C', index }, 'bye'), /Ungültiger Platz/);
+      }
+    });
+
+    it('makes a rank that a group lost to a Freilos a Freilos too, so the tournament still finishes', () => {
+      const plan = buildPlan(
+        [{ ...stages[0], advancePerGroup: 3 }, stages[1], { ...stages[2], placeUntil: 6 }],
+        draw(teams, 2, { rng: seeded(5) })
+      );
+      const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
+      const matches = plan.matches.map((match) => ({ ...match, id: match.key, status: 'scheduled' }));
+      const run = () => {
+        const result = resolve(tournament, groups, matches);
+        for (const { id, teams: placed } of result.groupUpdates) groups.find((group) => group.id === id).teams = placed;
+        return result;
+      };
+      finish(matches, 's1');
+      const { tables } = run();
+      const changes = setPlace(groups, matches, tables, ids, { group: 'Gruppe C', index: 2 }, 'bye');
+      for (const { id, data } of changes.groups) Object.assign(groups.find((group) => group.id === id), data);
+      for (const { id, data } of changes.matches) Object.assign(matches.find((match) => match.id === id), data);
+      run();
+      for (const stage of ['s2', 's3']) {
+        for (const match of matches.filter((entry) => entry.stage === stage && !settledWithoutPlay(entry))) {
+          Object.assign(match, { status: 'finished', homeScore: 2, awayScore: 1 });
+        }
+        run();
+      }
+      const fifth = matches.find((match) => match.label === 'Spiel um Platz 5');
+      assert.equal(fifth.homeTeam, null);
+      assert.equal(walkover(fifth), 'away');
+      assert.ok(matches.every((match) => match.status === 'finished' || settledWithoutPlay(match)));
     });
 
     it('keeps at least two teams in a group', () => {
