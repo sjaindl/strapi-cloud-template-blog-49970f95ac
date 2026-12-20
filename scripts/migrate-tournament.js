@@ -17,9 +17,13 @@ const { runMigration, setPublicPermissions } = require('./lib/migrate-utils');
 
 const CRUD = ['find', 'findOne', 'create', 'update', 'delete'];
 
-/** The Kantinenwertung: the list of tournaments with it, the Kantine page, bookings, storno and the drinks. */
+/**
+ * The Kantinenwertung: the list of tournaments with it, the Kantine page, bookings, storno and the drinks. Reading
+ * tournaments (public anyway) is needed to link a new drink to its tournament, else Strapi refuses the relation
+ * ("Invalid key tournament").
+ */
 const CANTEEN = [
-  ...['canteenOverview', 'canteen', 'canteenBook', 'canteenStorno'].map((action) => `api::tournament.tournament.${action}`),
+  ...['find', 'findOne', 'canteenOverview', 'canteen', 'canteenBook', 'canteenStorno'].map((action) => `api::tournament.tournament.${action}`),
   ...CRUD.map((action) => `api::tournament-drink.tournament-drink.${action}`),
   'plugin::users-permissions.user.me',
 ];
