@@ -9,7 +9,7 @@
 const { computeStats, isBye, rankBest, settledWithoutPlay, walkover, withDefaults } = require('./standings');
 const { draw, sourceLabel, swapLots } = require('./structure');
 const { buildPlan } = require('./plan');
-const { schedule, viennaTime } = require('./schedule');
+const { checkSwap, schedule, viennaTime } = require('./schedule');
 const { resolve } = require('./advance');
 const { resetSlot, setSlot, swapSlots } = require('./knockout');
 const { resetPlace, setPlace, swapPlaces } = require('./group-places');
@@ -613,6 +613,30 @@ async function reschedule(strapi, tournamentId) {
   }
 }
 
+/** Swaps the times and fields of two scheduled matches (documentIds); conflicts are reported to the admin. */
+async function swapMatches(strapi, tournamentId, a, b) {
+  const data = await loadById(strapi, tournamentId);
+  if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+  const matches = withDeps(engineMatches(data), engineGroups(data));
+  const first = matches.find((match) => match.id === a);
+  const second = matches.find((match) => match.id === b);
+  if (!first || !second || first === second) throw new TournamentError('Spiel nicht gefunden.', 400);
+  if (first.status !== 'scheduled' || second.status !== 'scheduled') throw new TournamentError('Nur geplante Spiele lassen sich tauschen.', 400);
+  const teamNames = new Map(data.teams.map((team) => [team.documentId, team.name]));
+  const byKey = new Map(matches.map((match) => [match.key, match]));
+  const sideName = (team, source) => (team ? (teamNames.get(team) ?? '') : source ? sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)) : '?');
+  const conflict = checkSwap(matches, first.key, second.key, {
+    ...scheduleOptions(data.tournament),
+    matchName: (match) => `${sideName(match.homeTeam, match.homeSource)} – ${sideName(match.awayTeam, match.awaySource)}`,
+    teamName: (team) => teamNames.get(team) ?? 'Ein Team',
+  });
+  if (conflict) throw new TournamentError(conflict, 400);
+  await strapi.db.transaction(async () => {
+    await strapi.documents(UID.match).update({ documentId: first.id, data: { scheduledAt: second.scheduledAt, field: second.field } });
+    await strapi.documents(UID.match).update({ documentId: second.id, data: { scheduledAt: first.scheduledAt, field: first.field } });
+  });
+}
+
 /** Creates a team for every registration of the linked event (Veranstaltung) that is not in the tournament yet. */
 async function importRegistrations(strapi, tournamentId) {
   const data = await loadById(strapi, tournamentId);
@@ -869,6 +893,7 @@ module.exports = {
   confirmDraw,
   resetDraw,
   reschedule,
+  swapMatches,
   importRegistrations,
   addEvent,
   removeEvent,

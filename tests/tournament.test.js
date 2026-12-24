@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 const { outcome, rankTeams, rankBest, computeStats } = require('../src/utils/tournament/standings');
 const { draw, swapLots, crossGroups, roundRobin, knockout, groupRankBlocks, groupStageEntrants, sourceLabel, bracketOrder } = require('../src/utils/tournament/structure');
-const { schedule, viennaTime } = require('../src/utils/tournament/schedule');
+const { schedule, checkSwap, viennaTime } = require('../src/utils/tournament/schedule');
 const { buildPlan } = require('../src/utils/tournament/plan');
 const { resolve } = require('../src/utils/tournament/advance');
 const { swapSlots, setSlot, resetSlot } = require('../src/utils/tournament/knockout');
@@ -320,6 +320,39 @@ describe('schedule', () => {
     ];
     const slots = schedule(matches, { fields: ['Feld 1'], start: new Date(0), matchMinutes: 10, halftimeMinutes: 3, breakMinutes: 2 });
     assert.equal(slots.get('m2').scheduledAt, new Date(15 * 60 * 1000).toISOString());
+  });
+
+  describe('checkSwap', () => {
+    const at = (minutes) => new Date(Date.UTC(2027, 0, 16, 8, 0) + minutes * 60 * 1000).toISOString();
+    const options = { matchMinutes: 10, breakMinutes: 2 };
+    // Two fields, slots of 12 minutes: m1/m2 at 09:00, m3/m4 at 09:12, the final at 09:24 (Vienna).
+    const matches = [
+      { key: 'm1', homeTeam: 'a', awayTeam: 'b', scheduledAt: at(0), field: 'Feld 1' },
+      { key: 'm2', homeTeam: 'c', awayTeam: 'd', scheduledAt: at(0), field: 'Feld 2' },
+      { key: 'm3', homeTeam: 'a', awayTeam: 'c', scheduledAt: at(12), field: 'Feld 1' },
+      { key: 'm4', homeTeam: 'e', awayTeam: 'f', scheduledAt: at(12), field: 'Feld 2' },
+      { key: 'final', deps: ['m1', 'm2', 'm3', 'm4'], scheduledAt: at(24), field: 'Feld 1' },
+    ];
+
+    it('allows a swap without conflicts', () => {
+      assert.equal(checkSwap(matches, 'm3', 'm4', options), null);
+    });
+
+    it('rejects a team playing twice at once', () => {
+      assert.equal(checkSwap(matches, 'm2', 'm3', { ...options, teamName: (team) => team.toUpperCase() }), 'A spielt um 09:00 schon (m1).');
+    });
+
+    it('rejects a match before or after the matches it depends on', () => {
+      assert.equal(checkSwap(matches, 'm4', 'final', options), 'final kann erst nach m4 stattfinden.');
+    });
+
+    it('rejects a longer match that runs into the next one on its field', () => {
+      const oneField = [
+        { key: 'x', homeTeam: 'a', awayTeam: 'b', scheduledAt: at(0), field: 'Feld 1' },
+        { key: 'y', homeTeam: 'c', awayTeam: 'd', scheduledAt: at(12), field: 'Feld 1', duration: 20 },
+      ];
+      assert.equal(checkSwap(oneField, 'x', 'y', options), 'Feld 1 ist um 09:12 noch belegt (y).');
+    });
   });
 
   it('converts Vienna local time to UTC (winter and summer time)', () => {

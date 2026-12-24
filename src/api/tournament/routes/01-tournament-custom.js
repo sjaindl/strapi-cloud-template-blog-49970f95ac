@@ -28,6 +28,7 @@ module.exports = {
     route('POST', '/tournaments/:documentId/groups/place', 'groupPlace'),
     route('POST', '/tournaments/:documentId/groups/reset', 'groupReset'),
     route('POST', '/tournaments/:documentId/schedule', 'reschedule'),
+    route('POST', '/tournaments/:documentId/schedule/swap', 'matchSwap'),
     route('POST', '/tournaments/:documentId/import-registrations', 'importRegistrations'),
     route('GET', '/tournaments/:documentId/canteen', 'canteen'),
     route('POST', '/tournaments/:documentId/canteen/bookings', 'canteenBook'),
