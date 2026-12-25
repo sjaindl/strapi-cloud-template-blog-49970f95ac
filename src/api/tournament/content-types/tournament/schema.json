@@ -113,6 +113,11 @@
       "type": "boolean",
       "default": true
     },
+    "plannedTeams": {
+      "type": "integer",
+      "min": 2,
+      "max": 256
+    },
     "scoring": {
       "type": "component",
       "repeatable": false,

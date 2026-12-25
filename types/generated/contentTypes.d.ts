@@ -2519,6 +2519,14 @@ export interface ApiTournamentTournament extends Struct.CollectionTypeSchema {
       > &
       Schema.Attribute.DefaultTo<10>;
     name: Schema.Attribute.String & Schema.Attribute.Required;
+    plannedTeams: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 256;
+          min: 2;
+        },
+        number
+      >;
     publishedAt: Schema.Attribute.DateTime;
     scoring: Schema.Attribute.Component<'tournament.scoring', false>;
     seed: Schema.Attribute.String & Schema.Attribute.Private;
