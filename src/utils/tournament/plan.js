@@ -15,7 +15,7 @@ const SUPPORTED = ['groups', 'knockout', 'groups,knockout', 'groups,groups', 'gr
 
 /**
  * stages: [{ id, name, type: 'groups' | 'knockout', groupCount, doubleRoundRobin, advancePerGroup, advanceBest,
- *   placeUntil, thirdPlace (old switch, read when placeUntil is missing) }]
+ *   placements (placement games of a KO stage, e.g. [3, 5, 7]), placementMode: 'bracket' | 'ranked' }]
  * sequence: the draw [{ team, group }]
  * Returns { groups: [{ stage, name, teams, sources, drawOrder }], matches: [{ key, stage, group (name), round,
  * slot, roundName, label, place, homeTeam, awayTeam, homeSource, awaySource, deps }] }.
@@ -99,15 +99,21 @@ function buildPlan(stages, sequence) {
         const names = previousGroups.map((group) => group.name);
         entrants = groupStageEntrants(names, previous.advancePerGroup || 1, previous.advanceBest || 0, previous.id);
         // The teams that are out after the groups play for the places below the KO teams, by group rank.
-        blocks = groupRankBlocks(previousGroups, previous.advancePerGroup || 1, previous.advanceBest || 0, entrants.length);
+        blocks = groupRankBlocks(previousGroups, previous.advancePerGroup || 1, previous.advanceBest || 0, entrants.length, {
+          ranked: stage.placementMode === 'ranked',
+          stage: previous.id,
+        });
         stageDeps = matches.filter((match) => match.stage === previous.id).map((match) => match.key);
       } else {
         entrants = sequence.map((entry) => ({ type: 'team', team: entry.team }));
       }
       if (entrants.length < 2) throw new Error('Für die KO-Phase braucht es mindestens 2 Teams.');
-      const placeUntil = stage.placeUntil ?? (stage.thirdPlace ? 4 : 0);
-      for (const match of knockout(entrants, { placeUntil, prefix: 'KO', blocks })) {
-        const own = [match.homeSource, match.awaySource].filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key);
+      const options = { places: stage.placements ?? [], mode: stage.placementMode ?? 'bracket', prefix: 'KO', blocks };
+      for (const match of knockout(entrants, options)) {
+        const own = [match.homeSource, match.awaySource].flatMap((source) => {
+          if (source.type === 'winner' || source.type === 'loser') return [source.key];
+          return source.type === 'rankedLoser' ? source.keys : [];
+        });
         const fromGroups = [match.homeSource, match.awaySource].some((source) => source.type === 'group' || source.type === 'best');
         matches.push({
           ...match,
@@ -115,7 +121,7 @@ function buildPlan(stages, sequence) {
           group: null,
           homeTeam: match.homeSource.type === 'team' ? match.homeSource.team : null,
           awayTeam: match.awaySource.type === 'team' ? match.awaySource.team : null,
-          deps: [...own, ...(fromGroups ? stageDeps : [])],
+          deps: [...new Set([...own, ...(fromGroups ? stageDeps : [])])],
         });
       }
     }

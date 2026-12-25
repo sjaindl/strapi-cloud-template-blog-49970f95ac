@@ -104,22 +104,37 @@ function bracketOrder(size) {
 
 const sameGroup = (a, b) => a?.type === 'group' && b?.type === 'group' && a.group === b.group;
 
+/** A block of the places [base, last] is needed when a selected game ("um Platz p" decides p and p + 1) lies in it. */
+const wanted = (places, base, last) => [...places].some((place) => place >= base && place < last);
+
 /**
- * Last place that is played out: `placeUntil` (4 = up to the game for Platz 3, 8 = also Platz 5 and 7 …), or 4
- * for the old `thirdPlace` switch; the final always.
+ * Games of an already ranked block ("ranked" mode): 1. against 2. for place `base`, 3. against 4. for `base + 2`
+ * …, only the selected places.
  */
-const lastPlace = ({ placeUntil = 0, thirdPlace = false } = {}) => Math.max(2, Number(placeUntil) || 0, thirdPlace ? 4 : 0);
+function rankedPairs(entrants, { base, depth, prefix, places }, out) {
+  for (let i = 0; i + 1 < entrants.length; i += 2) {
+    const place = base + i;
+    if (!places.has(place)) continue;
+    const key = `${prefix}-P${place}`;
+    out.push({ key, round: depth, slot: 1, roundName: `Spiel um Platz ${place}`, place, homeSource: entrants[i], awaySource: entrants[i + 1] });
+  }
+}
 
 /**
  * One bracket for the places [base, base + entrants - 1], appended to `out` as { …match, depth }. The winners
- * of a round play on for the upper places; its losers form a block of their own for the places below. Only
- * games that decide a place up to `until` are built (a game "um Platz 5" decides places 5 and 6).
+ * of a round play on for the upper places; its losers form a block of their own for the places below. A block is
+ * only built when one of the selected `places` lies in it, and a game "um Platz p" only when p is selected.
  * base 1 is the main bracket (Viertelfinale … Finale); other blocks are "Platzierung 5–8" and, for two teams,
- * "Spiel um Platz 5".
+ * "Spiel um Platz 5". In "ranked" mode the losers of a round don't play a bracket of their own: they are ranked
+ * (`rankedLoser`, see `rankLosers` in standings.js) and play 1. against 2., 3. against 4. …
  */
-function bracket(entrants, { base, depth, prefix, until }, out) {
-  if (entrants.length < 2 || base > until) return;
+function bracket(entrants, { base, depth, prefix, places, mode }, out) {
   const last = base + entrants.length - 1;
+  if (entrants.length < 2 || (base > 1 && !wanted(places, base, last))) return;
+  if (base > 1 && mode === 'ranked' && entrants.length > 2) {
+    rankedPairs(entrants, { base, depth, prefix, places }, out);
+    return;
+  }
 
   let size = 1;
   while (size < entrants.length) size *= 2;
@@ -156,11 +171,16 @@ function bracket(entrants, { base, depth, prefix, until }, out) {
         key = `${prefix}-P${base}-${round}-${i + 1}`;
         name = `Platzierung ${base}–${last}`;
       }
-      out.push({ key, round: depth + round - 1, slot: i + 1, roundName: name, place: main ? null : base, homeSource: home, awaySource: away });
       next.push({ type: 'winner', key });
       losers.push({ type: 'loser', key });
+      if (!main && count === 1 && !places.has(base)) continue;
+      out.push({ key, round: depth + round - 1, slot: i + 1, roundName: name, place: main ? null : base, homeSource: home, awaySource: away });
     }
-    bracket(losers, { base: base + count, depth: depth + round, prefix, until }, out);
+    const ranked =
+      mode === 'ranked' && losers.length > 2
+        ? losers.map((_, index) => ({ type: 'rankedLoser', keys: losers.map((loser) => loser.key), rank: index + 1 }))
+        : losers;
+    bracket(ranked, { base: base + count, depth: depth + round, prefix, places, mode }, out);
     current = next;
   }
 }
@@ -168,18 +188,19 @@ function bracket(entrants, { base, depth, prefix, until }, out) {
 /**
  * KO bracket for the given entrants (in seeding order). Seeds beyond the number of entrants are byes: their
  * opponent goes straight to the next round. First-round pairings of two teams from the same group are swapped
- * where possible. `placeUntil` is the last place played out (4 = Spiel um Platz 3, 8 = also the quarter-final
- * losers for Platz 5 and 7 …); `blocks` adds brackets of their own for lower places (e.g. the group thirds for
- * Platz 5). Returns matches { key, round, slot, roundName, label, place, homeSource, awaySource } in play order:
- * by round, the lower places first, the final last. `place` is the best place of a placement game's block,
- * null in the main bracket.
+ * where possible. `places` are the placement games played (3 = Spiel um Platz 3, 5 and 7 = the quarter-final
+ * losers …), the final always; `mode` is how the losers of a round with more than two games reach them: "bracket"
+ * (a placement round of their own, "Platzierung 5–8") or "ranked" (ranked, then 1. against 2. …). `blocks` adds
+ * brackets of their own for lower places (e.g. the group thirds for Platz 5). Returns matches { key, round, slot,
+ * roundName, label, place, homeSource, awaySource } in play order: by round, the lower places first, the final
+ * last. `place` is the best place of a placement game's block, null in the main bracket.
  */
-function knockout(entrants, { placeUntil = 0, thirdPlace = false, prefix = 'KO', blocks = [] } = {}) {
+function knockout(entrants, { places = [], mode = 'bracket', prefix = 'KO', blocks = [] } = {}) {
   if (entrants.length < 2) return [];
-  const until = lastPlace({ placeUntil, thirdPlace });
+  const selected = new Set(places.map(Number));
   const matches = [];
-  bracket(entrants, { base: 1, depth: 1, prefix, until }, matches);
-  for (const block of blocks) bracket(block.entrants, { base: block.base, depth: 1, prefix, until }, matches);
+  bracket(entrants, { base: 1, depth: 1, prefix, places: selected, mode }, matches);
+  for (const block of blocks) bracket(block.entrants, { base: block.base, depth: 1, prefix, places: selected, mode }, matches);
 
   matches.sort((a, b) => a.round - b.round || (b.place ?? 1) - (a.place ?? 1) || a.slot - b.slot);
   const perRound = new Map();
@@ -194,8 +215,10 @@ function knockout(entrants, { placeUntil = 0, thirdPlace = false, prefix = 'KO',
 /**
  * Blocks of the teams that are out after the group stage, one per rank ("3. der Gruppen" plays for the places
  * after the KO teams, then the fourths …). Only when whole ranks are out: with "best thirds" a rank is split.
+ * `ranked` (with the group stage's `stage` id) orders a rank of more than two groups across the groups ("Bester
+ * Dritter", "2. bester Dritter" …), for the "ranked" mode of `knockout`.
  */
-function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants) {
+function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants, { ranked = false, stage = undefined } = {}) {
   if (advanceBest) return [];
   const blocks = [];
   let base = koEntrants + 1;
@@ -203,7 +226,8 @@ function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants) {
   const size = (group) => (group.sources ?? group.teams).length;
   const largest = Math.max(0, ...groups.map(size));
   for (let rank = advancePerGroup + 1; rank <= largest; rank++) {
-    const entrants = groups.filter((group) => size(group) >= rank).map((group) => ({ type: 'group', group: group.name, rank }));
+    let entrants = groups.filter((group) => size(group) >= rank).map((group) => ({ type: 'group', group: group.name, rank }));
+    if (ranked && entrants.length > 2) entrants = entrants.map((_, index) => ({ type: 'best', ...(stage ? { stage } : {}), rank, index: index + 1 }));
     blocks.push({ entrants, base });
     base += entrants.length;
   }
@@ -272,7 +296,10 @@ function crossGroups(entrants, groupCount) {
 
 const PLACES = { 1: 'Erster', 2: 'Zweiter', 3: 'Dritter', 4: 'Vierter', 5: 'Fünfter' };
 
-/** Readable placeholder: "1. Gruppe A", "Bester Dritter", "2. bester Dritter", "Sieger Viertelfinale 1". */
+/**
+ * Readable placeholder: "1. Gruppe A", "Bester Dritter", "2. bester Dritter", "Sieger Viertelfinale 1",
+ * "2. bester Verlierer Viertelfinale".
+ */
 function sourceLabel(source, matchesByKey = new Map(), teamName = (id) => id) {
   if (!source) return 'Freilos';
   switch (source.type) {
@@ -289,6 +316,11 @@ function sourceLabel(source, matchesByKey = new Map(), teamName = (id) => id) {
     case 'winner':
     case 'loser':
       return `${source.type === 'winner' ? 'Sieger' : 'Verlierer'} ${matchesByKey.get(source.key)?.label ?? source.key}`;
+    case 'rankedLoser': {
+      const first = matchesByKey.get(source.keys?.[0]);
+      const round = first?.roundName ?? first?.label?.replace(/ \d+$/, '') ?? 'Runde';
+      return source.rank === 1 ? `Bester Verlierer ${round}` : `${source.rank}. bester Verlierer ${round}`;
+    }
     default:
       return '';
   }

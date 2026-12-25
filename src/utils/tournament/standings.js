@@ -215,6 +215,28 @@ function rankBest(groupTables, rank, seed = '') {
 }
 
 /**
+ * The losers of the given KO matches, best first: the closest defeat (a level score decided e.g. by a penalty
+ * shoot-out counts as 0), then the own score, then lots. The loser of a walkover (a Freilos) is left out. Returns
+ * null while one of the matches is undecided.
+ */
+function rankLosers(matches, seed = '') {
+  const decided = (match) => decidedTeam(match, 'winner') || (isBye(match, 'home') && isBye(match, 'away'));
+  if (!matches.length || !matches.every((match) => match && decided(match))) return null;
+  return matches
+    .map((match) => {
+      const team = decidedTeam(match, 'loser');
+      if (!team) return null;
+      const side = match.homeTeam === team ? 'home' : 'away';
+      const own = match[`${side}Score`];
+      const other = match[`${side === 'home' ? 'away' : 'home'}Score`];
+      return { team, value: [own - other, own, lots(team, seed)] };
+    })
+    .filter(Boolean)
+    .sort((a, b) => compareValues(a.value, b.value))
+    .map(({ team }) => team);
+}
+
+/**
  * Statistics over all finished matches: totals, leaders per statistic category of the event types (e.g.
  * "Torschützen", "Karten") and team records.
  */
@@ -295,6 +317,7 @@ module.exports = {
   tally,
   rankTeams,
   rankBest,
+  rankLosers,
   computeStats,
   lots,
 };

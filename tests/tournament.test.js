@@ -5,7 +5,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { outcome, rankTeams, rankBest, computeStats } = require('../src/utils/tournament/standings');
+const { outcome, rankTeams, rankBest, rankLosers, computeStats } = require('../src/utils/tournament/standings');
 const { draw, swapLots, crossGroups, roundRobin, knockout, groupRankBlocks, groupStageEntrants, sourceLabel, bracketOrder } = require('../src/utils/tournament/structure');
 const { schedule, checkSwap, viennaTime } = require('../src/utils/tournament/schedule');
 const { buildPlan } = require('../src/utils/tournament/plan');
@@ -112,6 +112,22 @@ describe('draw', () => {
   });
 });
 
+describe('rankLosers', () => {
+  const ko = (homeTeam, awayTeam, homeScore, awayScore, extra = {}) => ({ ...result(homeTeam, awayTeam, homeScore, awayScore, extra), group: null });
+
+  it('ranks by the closest defeat, then the own score, then lots', () => {
+    const matches = [ko('a', 'b', 3, 0), ko('c', 'd', 2, 1), ko('e', 'f', 1, 3), ko('g', 'h', 1, 1, { homePenalties: 4, awayPenalties: 3 })];
+    // h lost on penalties (0), d by one goal, e by two with one goal, b by three.
+    assert.deepEqual(rankLosers(matches, 'x'), ['h', 'd', 'e', 'b']);
+  });
+
+  it('waits for every match and leaves out the loser of a walkover', () => {
+    assert.equal(rankLosers([ko('a', 'b', 1, 0), { ...ko('c', 'd'), status: 'scheduled', homeScore: null, awayScore: null }]), null);
+    const walkover = { key: 'w', group: null, homeTeam: 'c', awayTeam: null, status: 'scheduled', awaySource: { type: 'bye' } };
+    assert.deepEqual(rankLosers([ko('a', 'b', 1, 0), walkover]), ['b']);
+  });
+});
+
 describe('roundRobin', () => {
   const pairsOf = (rounds) => rounds.flat().map((pair) => [...pair].sort().join('-'));
 
@@ -169,7 +185,7 @@ describe('knockout', () => {
   const teams = (n) => Array.from({ length: n }, (_, i) => ({ type: 'team', team: `t${i + 1}` }));
 
   it('builds a full bracket with a third-place match', () => {
-    const matches = knockout(teams(8), { thirdPlace: true });
+    const matches = knockout(teams(8), { places: [3] });
     assert.deepEqual(
       matches.map((match) => match.label),
       ['Viertelfinale 1', 'Viertelfinale 2', 'Viertelfinale 3', 'Viertelfinale 4', 'Halbfinale 1', 'Halbfinale 2', 'Spiel um Platz 3', 'Finale']
@@ -196,7 +212,7 @@ describe('knockout', () => {
   });
 
   it('plays out the selected places with the losers of each round', () => {
-    const matches = knockout(teams(8), { placeUntil: 8 });
+    const matches = knockout(teams(8), { places: [3, 5, 7] });
     assert.deepEqual(
       matches.map((match) => match.label),
       [
@@ -220,17 +236,17 @@ describe('knockout', () => {
   });
 
   it('plays out the places only down to the chosen one', () => {
-    const labels = knockout(teams(8), { placeUntil: 6 }).map((match) => match.roundName);
+    const labels = knockout(teams(8), { places: [3, 5] }).map((match) => match.roundName);
     assert.ok(labels.includes('Spiel um Platz 5'));
     assert.ok(!labels.includes('Spiel um Platz 7'));
     assert.equal(labels.filter((name) => name === 'Platzierung 5–8').length, 2);
-    assert.ok(!knockout(teams(8), { placeUntil: 4 }).some((match) => match.place > 3));
+    assert.ok(!knockout(teams(8), { places: [3] }).some((match) => match.place > 3));
     assert.equal(knockout(teams(8)).length, 7);
-    assert.equal(knockout(teams(8), { thirdPlace: true }).at(-2).key, 'KO-P3');
+    assert.equal(knockout(teams(8), { places: [3] }).at(-2).key, 'KO-P3');
   });
 
   it('lets the two losers of a field with byes play for their place directly', () => {
-    const matches = knockout(teams(6), { placeUntil: 6 });
+    const matches = knockout(teams(6), { places: [3, 5] });
     const fifth = matches.filter((match) => match.place === 5);
     assert.deepEqual(fifth.map((match) => match.label), ['Spiel um Platz 5']);
   });
@@ -240,7 +256,7 @@ describe('knockout', () => {
     const entrants = groupStageEntrants(['Gruppe A', 'Gruppe B'], 2);
     const blocks = groupRankBlocks(groups, 2, 0, entrants.length);
     assert.deepEqual(blocks.map((block) => block.base), [5, 7]);
-    const matches = knockout(entrants, { placeUntil: 8, blocks });
+    const matches = knockout(entrants, { places: [3, 5, 7], blocks });
     const fifth = matches.find((match) => match.label === 'Spiel um Platz 5');
     assert.deepEqual(fifth.homeSource, { type: 'group', group: 'Gruppe A', rank: 3 });
     assert.deepEqual(fifth.awaySource, { type: 'group', group: 'Gruppe B', rank: 3 });
@@ -251,12 +267,46 @@ describe('knockout', () => {
     const four = ['A', 'B', 'C', 'D'].map((letter) => ({ name: `Gruppe ${letter}`, teams: ['a', 'b', 'c'] }));
     const koEntrants = groupStageEntrants(four.map((group) => group.name), 2).length;
     const thirds = knockout(groupStageEntrants(four.map((group) => group.name), 2), {
-      placeUntil: 12,
+      places: [3, 5, 7, 9, 11],
       blocks: groupRankBlocks(four, 2, 0, koEntrants),
     }).filter((match) => match.place >= 9);
     assert.deepEqual(thirds.map((match) => match.label), ['Platzierung 9–12 1', 'Platzierung 9–12 2', 'Spiel um Platz 11', 'Spiel um Platz 9']);
     // With "best thirds" the rank is split: no games by group rank.
     assert.deepEqual(groupRankBlocks(groups, 2, 1, 5), []);
+  });
+
+  it('plays a selected place without the games above it', () => {
+    const labels = knockout(teams(8), { places: [7] }).map((match) => match.label);
+    assert.deepEqual(labels.filter((label) => /Platz|Platzierung/.test(label)), ['Platzierung 5–8 1', 'Platzierung 5–8 2', 'Spiel um Platz 7']);
+    assert.equal(knockout(teams(16), { places: [3] }).length, 16);
+  });
+
+  it('ranks the losers of a round in "ranked" mode instead of a placement round', () => {
+    const matches = knockout(teams(8), { places: [3, 5, 7], mode: 'ranked' });
+    assert.deepEqual(
+      matches.map((match) => match.label),
+      [
+        'Viertelfinale 1', 'Viertelfinale 2', 'Viertelfinale 3', 'Viertelfinale 4',
+        'Spiel um Platz 7', 'Spiel um Platz 5', 'Halbfinale 1', 'Halbfinale 2', 'Spiel um Platz 3', 'Finale',
+      ]
+    );
+    const quarters = ['KO-1-1', 'KO-1-2', 'KO-1-3', 'KO-1-4'];
+    const byKey = new Map(matches.map((match) => [match.key, match]));
+    assert.deepEqual(byKey.get('KO-P5').homeSource, { type: 'rankedLoser', keys: quarters, rank: 1 });
+    assert.deepEqual(byKey.get('KO-P7').awaySource, { type: 'rankedLoser', keys: quarters, rank: 4 });
+    assert.equal(byKey.get('KO-P5').round, 2);
+    // The semi-final losers are only two: they play for Platz 3 directly.
+    assert.deepEqual(byKey.get('KO-P3').homeSource, { type: 'loser', key: 'KO-2-1' });
+    assert.equal(sourceLabel(byKey.get('KO-P5').awaySource, byKey), '2. bester Verlierer Viertelfinale');
+    assert.equal(knockout(teams(8), { places: [5], mode: 'ranked' }).length, 8);
+  });
+
+  it('ranks a rank of more than two groups across the groups in "ranked" mode', () => {
+    const four = ['A', 'B', 'C', 'D'].map((letter) => ({ name: `Gruppe ${letter}`, teams: ['a', 'b', 'c'] }));
+    const blocks = groupRankBlocks(four, 2, 0, 8, { ranked: true, stage: 's1' });
+    assert.deepEqual(blocks[0].entrants[1], { type: 'best', stage: 's1', rank: 3, index: 2 });
+    const games = knockout(groupStageEntrants(four.map((group) => group.name), 2), { places: [9, 11], mode: 'ranked', blocks });
+    assert.deepEqual(games.filter((match) => match.place >= 9).map((match) => match.label), ['Spiel um Platz 11', 'Spiel um Platz 9']);
   });
 
   it('labels placeholders', () => {
@@ -399,7 +449,7 @@ describe('plan and advancement', () => {
   const teams = Array.from({ length: 12 }, (_, i) => ({ id: `t${i + 1}`, pot: Math.floor(i / 3) + 1 }));
   const stages = [
     { id: 's1', type: 'groups', groupCount: 3, advancePerGroup: 2, advanceBest: 2 },
-    { id: 's2', type: 'knockout', thirdPlace: true },
+    { id: 's2', type: 'knockout', placements: [3] },
   ];
   const tournament = { scoring: {}, tiebreakers: ['diff', 'scored'], eventTypes: [], seed: 'test' };
 
@@ -492,6 +542,19 @@ describe('plan and advancement', () => {
       resolve(tournament, groups, matches);
       assert.equal(first.homeTeam, away);
       assert.equal(second.awayTeam, home);
+    });
+
+    it('swaps the slots of two placement games of a round, but not with the main bracket', () => {
+      const plan = buildPlan([stages[0], { ...stages[1], placements: [3, 5, 7], placementMode: 'ranked' }], draw(teams, 3, { rng: seeded(7) }));
+      const matches = plan.matches.map((match) => ({ ...match, id: match.key, status: 'scheduled' }));
+      const fifth = matches.find((match) => match.label === 'Spiel um Platz 5');
+      const seventh = matches.find((match) => match.label === 'Spiel um Platz 7');
+      const semi = matches.find((match) => match.roundName === 'Halbfinale');
+      const changes = swapSlots(matches, { match: fifth.id, side: 'away' }, { match: seventh.id, side: 'home' });
+      apply(matches, changes);
+      assert.equal(fifth.awaySource.rank, 3);
+      assert.equal(seventh.homeSource.rank, 2);
+      assert.throws(() => swapSlots(matches, { match: fifth.id, side: 'home' }, { match: semi.id, side: 'home' }), /innerhalb einer Runde/);
     });
 
     it('refuses swaps across rounds and changes to started matches', () => {
@@ -617,7 +680,7 @@ describe('placement games in a plan', () => {
     const teams = Array.from({ length: 8 }, (_, i) => ({ id: `t${i + 1}` }));
     const stages = [
       { id: 's1', type: 'groups', groupCount: 2, advancePerGroup: 2, advanceBest: 0 },
-      { id: 's2', type: 'knockout', placeUntil: 8 },
+      { id: 's2', type: 'knockout', placements: [3, 5, 7] },
     ];
     const plan = buildPlan(stages, draw(teams, 2, { rng: seeded(3) }));
     const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
@@ -645,6 +708,35 @@ describe('placement games in a plan', () => {
   });
 });
 
+describe('ranked placement games in a plan', () => {
+  it('fills the games for Platz 5 and 7 with the ranked quarter-final losers', () => {
+    const teams = Array.from({ length: 16 }, (_, i) => ({ id: `t${i + 1}` }));
+    const stages = [
+      { id: 's1', type: 'groups', groupCount: 4, advancePerGroup: 2, advanceBest: 0 },
+      { id: 's2', type: 'knockout', placements: [3, 5, 7], placementMode: 'ranked' },
+    ];
+    const tournament = { scoring: {}, tiebreakers: ['diff', 'scored'], eventTypes: [], seed: 'x' };
+    const plan = buildPlan(stages, draw(teams, 4, { rng: seeded(3) }));
+    const groups = plan.groups.map((group) => ({ ...group, id: group.name }));
+    const matches = plan.matches.map((match) => ({ ...match, status: 'scheduled' }));
+    const ko = matches.filter((match) => match.stage === 's2');
+    assert.equal(ko.length, 10);
+    const fifth = ko.find((match) => match.label === 'Spiel um Platz 5');
+    assert.deepEqual(fifth.deps, ['KO-1-1', 'KO-1-2', 'KO-1-3', 'KO-1-4']);
+
+    for (const match of matches.filter((entry) => entry.stage === 's1')) Object.assign(match, { status: 'finished', homeScore: 2, awayScore: 1 });
+    resolve(tournament, groups, matches);
+    const quarters = ko.filter((match) => match.roundName === 'Viertelfinale');
+    quarters.forEach((match, index) => Object.assign(match, { status: 'finished', homeScore: 4, awayScore: 3 - index }));
+    resolve(tournament, groups, matches);
+    // The closest defeat (4:3 in the first quarter-final) is the best loser.
+    assert.equal(fifth.homeTeam, quarters[0].awayTeam);
+    assert.equal(fifth.awayTeam, quarters[1].awayTeam);
+    const seventh = ko.find((match) => match.label === 'Spiel um Platz 7');
+    assert.deepEqual([seventh.homeTeam, seventh.awayTeam], [quarters[2].awayTeam, quarters[3].awayTeam]);
+  });
+});
+
 describe('two group stages', () => {
   it('deals the qualified teams snake-wise and keeps teams of one group apart', () => {
     const two = crossGroups(groupStageEntrants(['Gruppe A', 'Gruppe B'], 2), 2);
@@ -663,7 +755,7 @@ describe('two group stages', () => {
   const stages = [
     { id: 's1', name: 'Vorrunde', type: 'groups', groupCount: 2, advancePerGroup: 2, advanceBest: 0 },
     { id: 's2', name: 'Zwischenrunde', type: 'groups', groupCount: 2, advancePerGroup: 1, advanceBest: 0 },
-    { id: 's3', name: 'KO-Phase', type: 'knockout', placeUntil: 4 },
+    { id: 's3', name: 'KO-Phase', type: 'knockout', placements: [3] },
   ];
   const teams = Array.from({ length: 8 }, (_, i) => ({ id: `t${i + 1}` }));
   const tournament = { scoring: {}, tiebreakers: ['diff', 'scored'], eventTypes: [], seed: 'x' };
@@ -811,7 +903,7 @@ describe('two group stages', () => {
 
     it('makes a rank that a group lost to a Freilos a Freilos too, so the tournament still finishes', () => {
       const plan = buildPlan(
-        [{ ...stages[0], advancePerGroup: 3 }, stages[1], { ...stages[2], placeUntil: 6 }],
+        [{ ...stages[0], advancePerGroup: 3 }, stages[1], { ...stages[2], placements: [3, 5] }],
         draw(teams, 2, { rng: seeded(5) })
       );
       const groups = plan.groups.map((group) => ({ ...group, id: group.name }));

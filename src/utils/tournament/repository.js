@@ -211,8 +211,8 @@ function snapshot(data, { admin = false } = {}) {
         doubleRoundRobin: stage.doubleRoundRobin,
         advancePerGroup: stage.advancePerGroup,
         advanceBest: stage.advanceBest,
-        thirdPlace: stage.thirdPlace,
-        placeUntil: stage.placeUntil ?? (stage.thirdPlace ? 4 : 0),
+        placements: stage.placements ?? [],
+        placementMode: stage.placementMode ?? 'bracket',
         draw: drawState
           ? {
               mode: drawState.mode,
@@ -415,8 +415,13 @@ function withDeps(matches, groups) {
     return {
       ...match,
       deps: [
-        ...sources.filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key),
-        ...[...stages].flatMap((stage) => stageKeys.get(stage) ?? []),
+        ...new Set([
+          ...sources.flatMap((source) => {
+            if (source.type === 'winner' || source.type === 'loser') return [source.key];
+            return source.type === 'rankedLoser' ? source.keys : [];
+          }),
+          ...[...stages].flatMap((stage) => stageKeys.get(stage) ?? []),
+        ]),
       ],
     };
   });
@@ -463,8 +468,8 @@ async function confirmDraw(strapi, tournamentId) {
         doubleRoundRobin: entry.doubleRoundRobin,
         advancePerGroup: entry.advancePerGroup,
         advanceBest: entry.advanceBest,
-        placeUntil: entry.placeUntil,
-        thirdPlace: entry.thirdPlace,
+        placements: entry.placements,
+        placementMode: entry.placementMode,
       })),
       drawState.sequence
     );

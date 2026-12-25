@@ -23,7 +23,9 @@ function slotOf(matches, slot) {
   if (match.group) throw new Error('Nur Spiele der KO-Runde lassen sich so ändern.');
   if (match.status !== 'scheduled') throw new Error('Das Spiel läuft schon oder ist beendet.');
   // A walkover is never played; it stays open until the match its teams go on to has started.
-  const feeds = (source) => (source?.type === 'winner' || source?.type === 'loser') && source.key === match.key;
+  const feeds = (source) =>
+    ((source?.type === 'winner' || source?.type === 'loser') && source.key === match.key) ||
+    (source?.type === 'rankedLoser' && source.keys.includes(match.key));
   const next = matches.some(
     (entry) =>
       entry.status !== 'scheduled' &&
@@ -33,7 +35,8 @@ function slotOf(matches, slot) {
   return { match, side: slot.side };
 }
 
-const sameRound = (a, b) => a.stage === b.stage && a.round === b.round && (a.place ?? null) === (b.place ?? null);
+/** Same stage and round, and both in the main bracket or both placement games (e.g. Platz 5 and Platz 7). */
+const sameRound = (a, b) => a.stage === b.stage && a.round === b.round && (a.place == null) === (b.place == null);
 
 /** Collects the new sources per match id and checks that no match gets a Freilos on both sides. */
 function changes(edits) {
@@ -51,7 +54,7 @@ function changes(edits) {
   return [...byMatch.values()].map(({ match, data }) => ({ id: match.id, data }));
 }
 
-/** Swaps two slots of the same round (and placement block). */
+/** Swaps two slots of the same round (main bracket, or placement games among each other). */
 function swapSlots(matches, a, b) {
   const first = slotOf(matches, a);
   const second = slotOf(matches, b);

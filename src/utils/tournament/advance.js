@@ -12,7 +12,7 @@
  * have, because a place dropped out, is a Freilos as well.
  */
 
-const { decidedTeam, isBye, rankBest, rankTeams, settledWithoutPlay, walkover } = require('./standings');
+const { decidedTeam, isBye, rankBest, rankLosers, rankTeams, settledWithoutPlay, walkover } = require('./standings');
 
 /**
  * tournament: { scoring, tiebreakers, eventTypes, seed }
@@ -34,6 +34,9 @@ function resolve(tournament, groups, matches) {
     const named = match && [match.homeSource, match.awaySource].find((entry) => entry?.type === 'group');
     return named ? tables.get(named.group)?.stage : [...tables.values()][0]?.stage;
   };
+
+  // The losers of a round, ranked once all its matches are decided ("ranked" placement games).
+  const rankedLosers = (source) => rankLosers((source.keys ?? []).map((key) => byKey.get(key)), tournament.seed);
 
   const teamOf = (source, match) => {
     if (!source) return null;
@@ -57,12 +60,15 @@ function resolve(tournament, groups, matches) {
         const upstream = byKey.get(source.key);
         return upstream ? decidedTeam(upstream, source.type) : null;
       }
+      case 'rankedLoser':
+        return rankedLosers(source)?.[source.rank - 1] ?? null;
       default:
         return null;
     }
   };
 
-  // A group or "best" source that is decided but names a rank nobody holds (a place of the group dropped out).
+  // A group, "best" or "rankedLoser" source that is decided but names a rank nobody holds (a place of the group
+  // dropped out, the loser of a walkover).
   const missing = (source, match) => {
     if (source?.type === 'group') {
       const table = tables.get(source.group);
@@ -72,6 +78,10 @@ function resolve(tournament, groups, matches) {
       const stageTables = stageGroups(groupStageOf(source, match));
       if (!stageTables.length || !stageTables.every((table) => table.complete)) return false;
       return rankBest(stageTables, source.rank, tournament.seed).length < source.index;
+    }
+    if (source?.type === 'rankedLoser') {
+      const ranked = rankedLosers(source);
+      return Boolean(ranked) && ranked.length < source.rank;
     }
     return false;
   };
