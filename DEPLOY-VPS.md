@@ -467,6 +467,11 @@ database on start, so back up `flowise/` first), then `docker compose pull && do
 
 Content types `tournament`, `tournament-team`, `-stage`, `-group`, `-match` (components under `tournament.*`), rules
 in `src/utils/tournament` (unit tests: `npm test`). The website app is built in the hvtdp repo (`projects/turnier`).
+A KO stage plays the places in `placements` (e.g. `[3, 5, 7]`; the final always) and reaches the lower ones per
+`placementMode`: `bracket` (the losers of a round play a placement round of their own) or `ranked` (they are ranked
+by their defeat, source `rankedLoser`, and play 1. against 2. …). They replace the old `thirdPlace`/`placeUntil`.
+Every place listed must get a game of its own, otherwise the draw can't be confirmed. In the admin's KO changes all
+placement games of a round count as one round, so teams can be swapped between e.g. Platz 5 and Platz 7.
 
 **Strapi**
 

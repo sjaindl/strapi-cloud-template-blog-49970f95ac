@@ -13,7 +13,7 @@ const { checkSwap, schedule, viennaTime } = require('./schedule');
 const { resolve } = require('./advance');
 const { resetSlot, setSlot, swapSlots } = require('./knockout');
 const { resetPlace, setPlace, swapPlaces } = require('./group-places');
-const { manual } = require('./sources');
+const { manual, matchKeys } = require('./sources');
 const { preset } = require('./presets');
 const { canteenTable, publicCanteen } = require('./canteen');
 const bus = require('./bus');
@@ -211,8 +211,8 @@ function snapshot(data, { admin = false } = {}) {
         doubleRoundRobin: stage.doubleRoundRobin,
         advancePerGroup: stage.advancePerGroup,
         advanceBest: stage.advanceBest,
-        thirdPlace: stage.thirdPlace,
-        placeUntil: stage.placeUntil ?? (stage.thirdPlace ? 4 : 0),
+        placements: stage.placements ?? [],
+        placementMode: stage.placementMode ?? 'bracket',
         draw: drawState
           ? {
               mode: drawState.mode,
@@ -415,8 +415,10 @@ function withDeps(matches, groups) {
     return {
       ...match,
       deps: [
-        ...sources.filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key),
-        ...[...stages].flatMap((stage) => stageKeys.get(stage) ?? []),
+        ...new Set([
+          ...sources.flatMap(matchKeys),
+          ...[...stages].flatMap((stage) => stageKeys.get(stage) ?? []),
+        ]),
       ],
     };
   });
@@ -463,8 +465,8 @@ async function confirmDraw(strapi, tournamentId) {
         doubleRoundRobin: entry.doubleRoundRobin,
         advancePerGroup: entry.advancePerGroup,
         advanceBest: entry.advanceBest,
-        placeUntil: entry.placeUntil,
-        thirdPlace: entry.thirdPlace,
+        placements: entry.placements,
+        placementMode: entry.placementMode,
       })),
       drawState.sequence
     );

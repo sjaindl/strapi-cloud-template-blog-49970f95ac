@@ -5,7 +5,7 @@
     "singularName": "tournament-stage",
     "pluralName": "tournament-stages",
     "displayName": "Turnier-Stufe",
-    "description": "Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. \"Weiter je Gruppe\" und \"beste Nächstplatzierte\" gelten für die Gruppenphase. Die Auslosung (draw) steht bei der ersten Stufe."
+    "description": "Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. \"Weiter je Gruppe\" und \"beste Nächstplatzierte\" gelten für die Gruppenphase, \"placements\" (ausgespielte Plätze, z. B. [3, 5, 7]) und \"placementMode\" (bracket = Platzierungsrunde, ranked = Verlierer gereiht) für die KO-Phase. Die Auslosung (draw) steht bei der ersten Stufe."
   },
   "options": {
     "draftAndPublish": false
@@ -54,13 +54,16 @@
       "default": 0,
       "min": 0
     },
-    "thirdPlace": {
-      "type": "boolean",
-      "default": false
+    "placements": {
+      "type": "json"
     },
-    "placeUntil": {
-      "type": "integer",
-      "min": 0
+    "placementMode": {
+      "type": "enumeration",
+      "enum": [
+        "bracket",
+        "ranked"
+      ],
+      "default": "bracket"
     },
     "draw": {
       "type": "json"

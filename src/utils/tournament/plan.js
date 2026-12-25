@@ -10,12 +10,22 @@
  */
 
 const { crossGroups, groupName, groupRankBlocks, groupStageEntrants, knockout, roundRobin } = require('./structure');
+const { matchKeys } = require('./sources');
 
 const SUPPORTED = ['groups', 'knockout', 'groups,knockout', 'groups,groups', 'groups,groups,knockout'];
 
+/** The placement games of a KO stage (a JSON field in the admin): a list of places, e.g. [3, 5, 7] (1 = the final). */
+function placementsOf(stage) {
+  const places = stage.placements ?? [];
+  if (!Array.isArray(places) || !places.every((place) => Number.isInteger(place) && place >= 1)) {
+    throw new Error(`„Ausgespielte Plätze“ von „${stage.name ?? 'der KO-Phase'}“ muss eine Liste von Plätzen sein, z. B. [3, 5, 7].`);
+  }
+  return places;
+}
+
 /**
  * stages: [{ id, name, type: 'groups' | 'knockout', groupCount, doubleRoundRobin, advancePerGroup, advanceBest,
- *   placeUntil, thirdPlace (old switch, read when placeUntil is missing) }]
+ *   placements (placement games of a KO stage, e.g. [3, 5, 7]), placementMode: 'bracket' | 'ranked' }]
  * sequence: the draw [{ team, group }]
  * Returns { groups: [{ stage, name, teams, sources, drawOrder }], matches: [{ key, stage, group (name), round,
  * slot, roundName, label, place, homeTeam, awayTeam, homeSource, awaySource, deps }] }.
@@ -105,9 +115,13 @@ function buildPlan(stages, sequence) {
         entrants = sequence.map((entry) => ({ type: 'team', team: entry.team }));
       }
       if (entrants.length < 2) throw new Error('Für die KO-Phase braucht es mindestens 2 Teams.');
-      const placeUntil = stage.placeUntil ?? (stage.thirdPlace ? 4 : 0);
-      for (const match of knockout(entrants, { placeUntil, prefix: 'KO', blocks })) {
-        const own = [match.homeSource, match.awaySource].filter((source) => source.type === 'winner' || source.type === 'loser').map((source) => source.key);
+      const places = placementsOf(stage);
+      const games = knockout(entrants, { places, mode: stage.placementMode ?? 'bracket', prefix: 'KO', blocks });
+      // A place without a game of its own: beyond the field, or the last place of a block that is decided without one.
+      const unplayed = places.filter((place) => place > 1 && !games.some((match) => match.key === `KO-P${place}`));
+      if (unplayed.length) throw new Error(`Diese Plätze werden nicht ausgespielt: ${unplayed.join(', ')}.`);
+      for (const match of games) {
+        const own = [match.homeSource, match.awaySource].flatMap(matchKeys);
         const fromGroups = [match.homeSource, match.awaySource].some((source) => source.type === 'group' || source.type === 'best');
         matches.push({
           ...match,
@@ -115,7 +129,7 @@ function buildPlan(stages, sequence) {
           group: null,
           homeTeam: match.homeSource.type === 'team' ? match.homeSource.team : null,
           awayTeam: match.awaySource.type === 'team' ? match.awaySource.team : null,
-          deps: [...own, ...(fromGroups ? stageDeps : [])],
+          deps: [...new Set([...own, ...(fromGroups ? stageDeps : [])])],
         });
       }
     }

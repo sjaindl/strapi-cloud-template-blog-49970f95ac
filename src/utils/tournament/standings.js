@@ -215,6 +215,28 @@ function rankBest(groupTables, rank, seed = '') {
 }
 
 /**
+ * The losers of the given KO matches, best first, by the tiebreakers of the tournament that say something about a
+ * single match (difference, own score, legs, fair play; a level score decided e.g. by a penalty shoot-out has a
+ * difference of 0), then lots. The loser of a walkover (a Freilos) is left out. Returns null while one of the
+ * matches is undecided.
+ */
+function rankLosers(matches, { scoring, tiebreakers = ['diff', 'scored'], eventTypes = [], seed = '' } = {}) {
+  const decided = (match) => decidedTeam(match, 'winner') || (isBye(match, 'home') && isBye(match, 'away'));
+  if (!matches.length || !matches.every((match) => match && decided(match))) return null;
+  const criteria = tiebreakers.filter((criterion) => ['diff', 'scored', 'legs', 'fairPlay'].includes(criterion));
+  return matches
+    .map((match) => {
+      const team = decidedTeam(match, 'loser');
+      if (!team) return null;
+      const row = tally([match.homeTeam, match.awayTeam], [match], scoring, eventTypes).get(team);
+      return { team, value: [...criteria.map((criterion) => VALUES[criterion](row)), lots(team, seed)] };
+    })
+    .filter(Boolean)
+    .sort((a, b) => compareValues(a.value, b.value))
+    .map(({ team }) => team);
+}
+
+/**
  * Statistics over all finished matches: totals, leaders per statistic category of the event types (e.g.
  * "Torschützen", "Karten") and team records.
  */
@@ -295,6 +317,7 @@ module.exports = {
   tally,
   rankTeams,
   rankBest,
+  rankLosers,
   computeStats,
   lots,
 };

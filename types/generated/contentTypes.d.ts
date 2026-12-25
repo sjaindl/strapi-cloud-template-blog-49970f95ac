@@ -2331,7 +2331,7 @@ export interface ApiTournamentStageTournamentStage
   extends Struct.CollectionTypeSchema {
   collectionName: 'tournament_stages';
   info: {
-    description: 'Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. "Weiter je Gruppe" und "beste N\u00E4chstplatzierte" gelten f\u00FCr die Gruppenphase. Die Auslosung (draw) steht bei der ersten Stufe.';
+    description: 'Stufen eines Turniers in Reihenfolge: Gruppenphase (Jeder gegen jeden, 1 Gruppe = Liga) und/oder KO-Phase. "Weiter je Gruppe" und "beste N\u00E4chstplatzierte" gelten f\u00FCr die Gruppenphase, "placements" (ausgespielte Pl\u00E4tze, z. B. [3, 5, 7]) und "placementMode" (bracket = Platzierungsrunde, ranked = Verlierer gereiht) f\u00FCr die KO-Phase. Die Auslosung (draw) steht bei der ersten Stufe.';
     displayName: 'Turnier-Stufe';
     pluralName: 'tournament-stages';
     singularName: 'tournament-stage';
@@ -2386,15 +2386,10 @@ export interface ApiTournamentStageTournamentStage
         number
       > &
       Schema.Attribute.DefaultTo<1>;
-    placeUntil: Schema.Attribute.Integer &
-      Schema.Attribute.SetMinMax<
-        {
-          min: 0;
-        },
-        number
-      >;
+    placementMode: Schema.Attribute.Enumeration<['bracket', 'ranked']> &
+      Schema.Attribute.DefaultTo<'bracket'>;
+    placements: Schema.Attribute.JSON;
     publishedAt: Schema.Attribute.DateTime;
-    thirdPlace: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     tournament: Schema.Attribute.Relation<
       'manyToOne',
       'api::tournament.tournament'
