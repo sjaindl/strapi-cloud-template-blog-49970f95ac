@@ -353,6 +353,40 @@ describe('schedule', () => {
       ];
       assert.equal(checkSwap(oneField, 'x', 'y', options), 'Feld 1 ist um 09:12 noch belegt (y).');
     });
+
+    it('names the time from which the field is taken twice', () => {
+      const oneField = [
+        { key: 'p', homeTeam: 'a', awayTeam: 'b', scheduledAt: at(0), field: 'Feld 1' },
+        { key: 'y', homeTeam: 'e', awayTeam: 'f', scheduledAt: at(12), field: 'Feld 1' },
+        { key: 'q', homeTeam: 'c', awayTeam: 'd', scheduledAt: at(36), field: 'Feld 1', duration: 20 },
+      ];
+      assert.equal(checkSwap(oneField, 'p', 'q', options), 'Feld 1 ist um 09:12 noch belegt (y).');
+    });
+
+    it('lets a longer match take whole slots, like the schedule', () => {
+      const withFinal = [
+        { key: 'final', homeTeam: 'a', awayTeam: 'b', scheduledAt: at(0), field: 'Feld 1', duration: 15 },
+        { key: 'u', homeTeam: 'c', awayTeam: 'd', scheduledAt: at(20), field: 'Feld 1' },
+        { key: 'v', homeTeam: 'e', awayTeam: 'f', scheduledAt: at(48), field: 'Feld 2' },
+      ];
+      assert.equal(checkSwap(withFinal, 'u', 'v', options), 'Feld 1 ist um 09:20 noch belegt (final).');
+    });
+
+    it('ignores finished matches and those settled without play', () => {
+      const running = [
+        { key: 'done', homeTeam: 'a', awayTeam: 'b', scheduledAt: at(0), field: 'Feld 1', status: 'finished' },
+        { key: 'bye', homeSource: { type: 'bye' }, awayTeam: 'c', scheduledAt: at(0), field: 'Feld 2', status: 'scheduled' },
+        { key: 'late', homeTeam: 'a', awayTeam: 'c', scheduledAt: at(24), field: 'Feld 1', status: 'scheduled' },
+        { key: 'spare', homeTeam: 'e', awayTeam: 'f', scheduledAt: at(0), field: 'Feld 2', status: 'scheduled' },
+      ];
+      assert.equal(checkSwap(running, 'late', 'spare', options), null);
+    });
+
+    it('rejects unknown matches and matches without a time', () => {
+      assert.equal(checkSwap(matches, 'm1', 'unknown', options), 'Spiel nicht gefunden.');
+      const untimed = [...matches, { key: 'open', homeTeam: 'g', awayTeam: 'h', scheduledAt: null, field: null }];
+      assert.equal(checkSwap(untimed, 'm1', 'open', options), 'Nur Spiele mit Uhrzeit lassen sich tauschen.');
+    });
   });
 
   it('converts Vienna local time to UTC (winter and summer time)', () => {
