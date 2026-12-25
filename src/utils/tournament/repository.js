@@ -185,6 +185,7 @@ function snapshot(data, { admin = false } = {}) {
       canteenDisplay: tournament.canteenDisplay ?? 'amounts',
       canteenCurrency: tournament.canteenCurrency ?? 'EUR',
       usePots: tournament.usePots,
+      plannedTeams: tournament.plannedTeams ?? null,
       scoring: settings.scoring,
       tiebreakers: settings.tiebreakers,
       eventTypes: settings.eventTypes,
