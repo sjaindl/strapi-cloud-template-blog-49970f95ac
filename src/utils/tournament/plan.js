@@ -10,8 +10,18 @@
  */
 
 const { crossGroups, groupName, groupRankBlocks, groupStageEntrants, knockout, roundRobin } = require('./structure');
+const { matchKeys } = require('./sources');
 
 const SUPPORTED = ['groups', 'knockout', 'groups,knockout', 'groups,groups', 'groups,groups,knockout'];
+
+/** The placement games of a KO stage (a JSON field in the admin): a list of places, e.g. [3, 5, 7] (1 = the final). */
+function placementsOf(stage) {
+  const places = stage.placements ?? [];
+  if (!Array.isArray(places) || !places.every((place) => Number.isInteger(place) && place >= 1)) {
+    throw new Error(`„Ausgespielte Plätze“ von „${stage.name ?? 'der KO-Phase'}“ muss eine Liste von Plätzen sein, z. B. [3, 5, 7].`);
+  }
+  return places;
+}
 
 /**
  * stages: [{ id, name, type: 'groups' | 'knockout', groupCount, doubleRoundRobin, advancePerGroup, advanceBest,
@@ -99,21 +109,19 @@ function buildPlan(stages, sequence) {
         const names = previousGroups.map((group) => group.name);
         entrants = groupStageEntrants(names, previous.advancePerGroup || 1, previous.advanceBest || 0, previous.id);
         // The teams that are out after the groups play for the places below the KO teams, by group rank.
-        blocks = groupRankBlocks(previousGroups, previous.advancePerGroup || 1, previous.advanceBest || 0, entrants.length, {
-          ranked: stage.placementMode === 'ranked',
-          stage: previous.id,
-        });
+        blocks = groupRankBlocks(previousGroups, previous.advancePerGroup || 1, previous.advanceBest || 0, entrants.length);
         stageDeps = matches.filter((match) => match.stage === previous.id).map((match) => match.key);
       } else {
         entrants = sequence.map((entry) => ({ type: 'team', team: entry.team }));
       }
       if (entrants.length < 2) throw new Error('Für die KO-Phase braucht es mindestens 2 Teams.');
-      const options = { places: stage.placements ?? [], mode: stage.placementMode ?? 'bracket', prefix: 'KO', blocks };
-      for (const match of knockout(entrants, options)) {
-        const own = [match.homeSource, match.awaySource].flatMap((source) => {
-          if (source.type === 'winner' || source.type === 'loser') return [source.key];
-          return source.type === 'rankedLoser' ? source.keys : [];
-        });
+      const places = placementsOf(stage);
+      const games = knockout(entrants, { places, mode: stage.placementMode ?? 'bracket', prefix: 'KO', blocks });
+      // A place without a game of its own: beyond the field, or the last place of a block that is decided without one.
+      const unplayed = places.filter((place) => place > 1 && !games.some((match) => match.key === `KO-P${place}`));
+      if (unplayed.length) throw new Error(`Diese Plätze werden nicht ausgespielt: ${unplayed.join(', ')}.`);
+      for (const match of games) {
+        const own = [match.homeSource, match.awaySource].flatMap(matchKeys);
         const fromGroups = [match.homeSource, match.awaySource].some((source) => source.type === 'group' || source.type === 'best');
         matches.push({
           ...match,

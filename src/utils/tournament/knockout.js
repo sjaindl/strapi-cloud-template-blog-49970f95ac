@@ -9,7 +9,7 @@
  * slot: { match: documentId, side: 'home' | 'away' }
  */
 
-const { manual, original, sameSource, placed } = require('./sources');
+const { manual, matchKeys, original, sameSource, placed } = require('./sources');
 const { isBye } = require('./standings');
 
 const SIDES = ['home', 'away'];
@@ -23,9 +23,7 @@ function slotOf(matches, slot) {
   if (match.group) throw new Error('Nur Spiele der KO-Runde lassen sich so ändern.');
   if (match.status !== 'scheduled') throw new Error('Das Spiel läuft schon oder ist beendet.');
   // A walkover is never played; it stays open until the match its teams go on to has started.
-  const feeds = (source) =>
-    ((source?.type === 'winner' || source?.type === 'loser') && source.key === match.key) ||
-    (source?.type === 'rankedLoser' && source.keys.includes(match.key));
+  const feeds = (source) => matchKeys(source).includes(match.key);
   const next = matches.some(
     (entry) =>
       entry.status !== 'scheduled' &&
@@ -35,7 +33,13 @@ function slotOf(matches, slot) {
   return { match, side: slot.side };
 }
 
-/** Same stage and round, and both in the main bracket or both placement games (e.g. Platz 5 and Platz 7). */
+/**
+ * Same stage and round, and both in the main bracket or both placement games. All placement games of a round
+ * count as one round on purpose, whatever their block: the admin can move teams between e.g. "Spiel um Platz 5"
+ * and "Spiel um Platz 7" after the quarter-finals, or between "Platzierung 5–8" and the group thirds' "Platzierung
+ * 9–12". Swaps, setting a team and resetting a slot all work on that round, so a team set into a placement game
+ * waits until every placement slot of the round is known and is not taken in any of them.
+ */
 const sameRound = (a, b) => a.stage === b.stage && a.round === b.round && (a.place == null) === (b.place == null);
 
 /** Collects the new sources per match id and checks that no match gets a Freilos on both sides. */
@@ -54,7 +58,7 @@ function changes(edits) {
   return [...byMatch.values()].map(({ match, data }) => ({ id: match.id, data }));
 }
 
-/** Swaps two slots of the same round (main bracket, or placement games among each other). */
+/** Swaps two slots of the same round (main bracket, or placement games among each other, see `sameRound`). */
 function swapSlots(matches, a, b) {
   const first = slotOf(matches, a);
   const second = slotOf(matches, b);

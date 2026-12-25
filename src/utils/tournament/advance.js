@@ -13,6 +13,7 @@
  */
 
 const { decidedTeam, isBye, rankBest, rankLosers, rankTeams, settledWithoutPlay, walkover } = require('./standings');
+const { matchKeys } = require('./sources');
 
 /**
  * tournament: { scoring, tiebreakers, eventTypes, seed }
@@ -35,8 +36,17 @@ function resolve(tournament, groups, matches) {
     return named ? tables.get(named.group)?.stage : [...tables.values()][0]?.stage;
   };
 
-  // The losers of a round, ranked once all its matches are decided ("ranked" placement games).
-  const rankedLosers = (source) => rankLosers((source.keys ?? []).map((key) => byKey.get(key)), tournament.seed);
+  // The losers of a round, ranked once all its matches are decided ("ranked" placement games). A match that is no
+  // longer there has no loser. Kept per round: the matches of a round are resolved before the games their losers
+  // play, so the ranking doesn't change while the games are resolved.
+  const rankings = new Map();
+  const rankedLosers = (source) => {
+    const keys = matchKeys(source);
+    if (!rankings.has(keys.join())) {
+      rankings.set(keys.join(), rankLosers(keys.map((key) => byKey.get(key)).filter(Boolean), options));
+    }
+    return rankings.get(keys.join());
+  };
 
   const teamOf = (source, match) => {
     if (!source) return null;

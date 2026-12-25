@@ -118,7 +118,17 @@ describe('rankLosers', () => {
   it('ranks by the closest defeat, then the own score, then lots', () => {
     const matches = [ko('a', 'b', 3, 0), ko('c', 'd', 2, 1), ko('e', 'f', 1, 3), ko('g', 'h', 1, 1, { homePenalties: 4, awayPenalties: 3 })];
     // h lost on penalties (0), d by one goal, e by two with one goal, b by three.
-    assert.deepEqual(rankLosers(matches, 'x'), ['h', 'd', 'e', 'b']);
+    assert.deepEqual(rankLosers(matches, { seed: 'x' }), ['h', 'd', 'e', 'b']);
+  });
+
+  it('follows the tiebreakers that apply to a single match, e.g. legs in darts', () => {
+    const sets = (home, away) => Array.from({ length: home.length }, (_, i) => ({ home: home[i], away: away[i] }));
+    // Both lost 1:3 in sets; d won more legs.
+    const matches = [ko('a', 'b', 3, 1, { sets: sets([3, 3, 1, 3], [0, 0, 3, 0]) }), ko('c', 'd', 3, 1, { sets: sets([3, 3, 2, 3], [2, 2, 3, 2]) })];
+    assert.deepEqual(rankLosers(matches, { tiebreakers: ['diff', 'scored', 'legs'], seed: 'x' }), ['d', 'b']);
+    // Without the scores' tiebreakers only legs count: a defeat by three legs beats one by five.
+    const close = [ko('a', 'b', 3, 2, { sets: sets([3, 3, 3, 1, 1], [0, 0, 0, 3, 3]) }), ko('c', 'd', 3, 0, { sets: sets([3, 3, 3], [2, 2, 2]) })];
+    assert.deepEqual(rankLosers(close, { tiebreakers: ['legs'], seed: 'x' }), ['d', 'b']);
   });
 
   it('waits for every match and leaves out the loser of a walkover', () => {
@@ -302,11 +312,17 @@ describe('knockout', () => {
   });
 
   it('ranks a rank of more than two groups across the groups in "ranked" mode', () => {
-    const four = ['A', 'B', 'C', 'D'].map((letter) => ({ name: `Gruppe ${letter}`, teams: ['a', 'b', 'c'] }));
-    const blocks = groupRankBlocks(four, 2, 0, 8, { ranked: true, stage: 's1' });
-    assert.deepEqual(blocks[0].entrants[1], { type: 'best', stage: 's1', rank: 3, index: 2 });
-    const games = knockout(groupStageEntrants(four.map((group) => group.name), 2), { places: [9, 11], mode: 'ranked', blocks });
+    const four = ['A', 'B', 'C', 'D'].map((letter) => ({ stage: 's1', name: `Gruppe ${letter}`, teams: ['a', 'b', 'c'] }));
+    const blocks = groupRankBlocks(four, 2, 0, 8);
+    assert.deepEqual(blocks[0].entrants[1], { type: 'group', group: 'Gruppe B', rank: 3 });
+    assert.deepEqual(blocks[0].ranked[1], { type: 'best', stage: 's1', rank: 3, index: 2 });
+    const entrants = groupStageEntrants(four.map((group) => group.name), 2);
+    const games = knockout(entrants, { places: [9, 11], mode: 'ranked', blocks });
+    const ninth = games.find((match) => match.label === 'Spiel um Platz 9');
     assert.deepEqual(games.filter((match) => match.place >= 9).map((match) => match.label), ['Spiel um Platz 11', 'Spiel um Platz 9']);
+    assert.deepEqual([ninth.homeSource.index, ninth.awaySource.index], [1, 2]);
+    // Two groups are paired by group in either mode.
+    assert.equal(groupRankBlocks(four.slice(0, 2), 2, 0, 4)[0].ranked, null);
   });
 
   it('labels placeholders', () => {
@@ -734,6 +750,32 @@ describe('ranked placement games in a plan', () => {
     assert.equal(fifth.awayTeam, quarters[1].awayTeam);
     const seventh = ko.find((match) => match.label === 'Spiel um Platz 7');
     assert.deepEqual([seventh.homeTeam, seventh.awayTeam], [quarters[2].awayTeam, quarters[3].awayTeam]);
+
+    // A quarter-final that is gone has no loser: the others are still ranked.
+    const rest = matches.filter((match) => match !== quarters[3]);
+    for (const match of [fifth, seventh]) Object.assign(match, { homeTeam: null, awayTeam: null });
+    resolve(tournament, groups, rest);
+    assert.equal(fifth.homeTeam, quarters[0].awayTeam);
+    assert.equal(seventh.homeTeam, quarters[2].awayTeam);
+    assert.ok(seventh.awayBye);
+  });
+});
+
+describe('placements of a KO stage', () => {
+  const teams = Array.from({ length: 7 }, (_, i) => ({ id: `t${i + 1}` }));
+  const plan = (placements, placementMode) =>
+    buildPlan([{ id: 'ko', name: 'KO-Phase', type: 'knockout', placements, placementMode }], draw(teams, 0, { rng: seeded(2) }));
+
+  it('refuses anything but a list of places', () => {
+    for (const placements of [3, '3,5,7', {}, ['x'], [0], [3.5]]) assert.throws(() => plan(placements), /Liste von Plätzen/);
+    assert.equal(plan(null).matches.length, 6);
+  });
+
+  it('refuses places that are not played out', () => {
+    // 7 teams: the third quarter-final loser gets Platz 7 without a game, in either mode.
+    assert.throws(() => plan([5, 7], 'ranked'), /nicht ausgespielt: 7/);
+    assert.throws(() => plan([3, 9]), /nicht ausgespielt: 9/);
+    assert.ok(plan([1, 3, 5], 'ranked').matches.some((match) => match.key === 'KO-P5'));
   });
 });
 

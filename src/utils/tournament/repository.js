@@ -13,7 +13,7 @@ const { checkSwap, schedule, viennaTime } = require('./schedule');
 const { resolve } = require('./advance');
 const { resetSlot, setSlot, swapSlots } = require('./knockout');
 const { resetPlace, setPlace, swapPlaces } = require('./group-places');
-const { manual } = require('./sources');
+const { manual, matchKeys } = require('./sources');
 const { preset } = require('./presets');
 const { canteenTable, publicCanteen } = require('./canteen');
 const bus = require('./bus');
@@ -416,10 +416,7 @@ function withDeps(matches, groups) {
       ...match,
       deps: [
         ...new Set([
-          ...sources.flatMap((source) => {
-            if (source.type === 'winner' || source.type === 'loser') return [source.key];
-            return source.type === 'rankedLoser' ? source.keys : [];
-          }),
+          ...sources.flatMap(matchKeys),
           ...[...stages].flatMap((stage) => stageKeys.get(stage) ?? []),
         ]),
       ],

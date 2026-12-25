@@ -191,7 +191,8 @@ function bracket(entrants, { base, depth, prefix, places, mode }, out) {
  * where possible. `places` are the placement games played (3 = Spiel um Platz 3, 5 and 7 = the quarter-final
  * losers …), the final always; `mode` is how the losers of a round with more than two games reach them: "bracket"
  * (a placement round of their own, "Platzierung 5–8") or "ranked" (ranked, then 1. against 2. …). `blocks` adds
- * brackets of their own for lower places (e.g. the group thirds for Platz 5). Returns matches { key, round, slot,
+ * brackets of their own for lower places (e.g. the group thirds for Platz 5); in "ranked" mode a block plays by its
+ * `ranked` entrants where it has them (see `groupRankBlocks`). Returns matches { key, round, slot,
  * roundName, label, place, homeSource, awaySource } in play order: by round, the lower places first, the final
  * last. `place` is the best place of a placement game's block, null in the main bracket.
  */
@@ -200,7 +201,10 @@ function knockout(entrants, { places = [], mode = 'bracket', prefix = 'KO', bloc
   const selected = new Set(places.map(Number));
   const matches = [];
   bracket(entrants, { base: 1, depth: 1, prefix, places: selected, mode }, matches);
-  for (const block of blocks) bracket(block.entrants, { base: block.base, depth: 1, prefix, places: selected, mode }, matches);
+  for (const block of blocks) {
+    const blockEntrants = mode === 'ranked' && block.ranked ? block.ranked : block.entrants;
+    bracket(blockEntrants, { base: block.base, depth: 1, prefix, places: selected, mode }, matches);
+  }
 
   matches.sort((a, b) => a.round - b.round || (b.place ?? 1) - (a.place ?? 1) || a.slot - b.slot);
   const perRound = new Map();
@@ -215,20 +219,21 @@ function knockout(entrants, { places = [], mode = 'bracket', prefix = 'KO', bloc
 /**
  * Blocks of the teams that are out after the group stage, one per rank ("3. der Gruppen" plays for the places
  * after the KO teams, then the fourths …). Only when whole ranks are out: with "best thirds" a rank is split.
- * `ranked` (with the group stage's `stage` id) orders a rank of more than two groups across the groups ("Bester
- * Dritter", "2. bester Dritter" …), for the "ranked" mode of `knockout`.
+ * Returns [{ entrants, base, ranked }]: `entrants` by group, and for a rank of more than two groups `ranked`, the
+ * same teams ordered across the groups ("Bester Dritter", "2. bester Dritter" …) for the "ranked" mode of `knockout`.
  */
-function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants, { ranked = false, stage = undefined } = {}) {
+function groupRankBlocks(groups, advancePerGroup, advanceBest, koEntrants) {
   if (advanceBest) return [];
   const blocks = [];
   let base = koEntrants + 1;
   // Groups of a second group stage have their places (`sources`) before their teams are known.
   const size = (group) => (group.sources ?? group.teams).length;
   const largest = Math.max(0, ...groups.map(size));
+  const stage = groups[0]?.stage;
   for (let rank = advancePerGroup + 1; rank <= largest; rank++) {
-    let entrants = groups.filter((group) => size(group) >= rank).map((group) => ({ type: 'group', group: group.name, rank }));
-    if (ranked && entrants.length > 2) entrants = entrants.map((_, index) => ({ type: 'best', ...(stage ? { stage } : {}), rank, index: index + 1 }));
-    blocks.push({ entrants, base });
+    const entrants = groups.filter((group) => size(group) >= rank).map((group) => ({ type: 'group', group: group.name, rank }));
+    const ranked = entrants.length > 2 ? entrants.map((_, index) => ({ type: 'best', ...(stage ? { stage } : {}), rank, index: index + 1 })) : null;
+    blocks.push({ entrants, base, ranked });
     base += entrants.length;
   }
   return blocks;
