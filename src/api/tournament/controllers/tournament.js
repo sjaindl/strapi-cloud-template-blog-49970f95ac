@@ -227,6 +227,12 @@ module.exports = createCoreController(UID, ({ strapi }) => ({
     await handle(ctx, () => repository.resetDraw(strapi, ctx.params.documentId));
   },
 
+  /** POST /api/tournaments/:documentId/schedule/swap — swaps the times and fields of two scheduled matches. */
+  async matchSwap(ctx) {
+    const { a, b } = ctx.request.body ?? {};
+    await handle(ctx, () => repository.swapMatches(strapi, ctx.params.documentId, a, b));
+  },
+
   /** POST /api/tournaments/:documentId/schedule — plans times and fields again (before the first match). */
   async reschedule(ctx) {
     await handle(ctx, () => repository.reschedule(strapi, ctx.params.documentId));

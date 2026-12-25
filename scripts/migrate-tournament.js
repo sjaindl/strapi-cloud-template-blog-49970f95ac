@@ -30,7 +30,7 @@ const CANTEEN = [
 
 const ADMIN = [
   ...CRUD.map((action) => `api::tournament.tournament.${action}`),
-  ...['admin', 'overview', 'presets', 'drawStart', 'drawNext', 'drawUndo', 'drawSwap', 'drawConfirm', 'drawReset', 'knockoutSwap', 'knockoutSlot', 'knockoutReset', 'groupSwap', 'groupPlace', 'groupReset', 'reschedule', 'importRegistrations'].map(
+  ...['admin', 'overview', 'presets', 'drawStart', 'drawNext', 'drawUndo', 'drawSwap', 'drawConfirm', 'drawReset', 'knockoutSwap', 'knockoutSlot', 'knockoutReset', 'groupSwap', 'groupPlace', 'groupReset', 'reschedule', 'matchSwap', 'importRegistrations'].map(
     (action) => `api::tournament.tournament.${action}`
   ),
   ...['tournament-team', 'tournament-stage', 'tournament-group', 'tournament-match'].flatMap((name) => CRUD.map((action) => `api::${name}.${name}.${action}`)),

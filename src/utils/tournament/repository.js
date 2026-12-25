@@ -9,7 +9,7 @@
 const { computeStats, isBye, rankBest, settledWithoutPlay, walkover, withDefaults } = require('./standings');
 const { draw, sourceLabel, swapLots } = require('./structure');
 const { buildPlan } = require('./plan');
-const { schedule, viennaTime } = require('./schedule');
+const { checkSwap, schedule, viennaTime } = require('./schedule');
 const { resolve } = require('./advance');
 const { resetSlot, setSlot, swapSlots } = require('./knockout');
 const { resetPlace, setPlace, swapPlaces } = require('./group-places');
@@ -137,6 +137,10 @@ function engineGroups(data) {
     .sort((a, b) => (stageOrder.get(a.stage) ?? 0) - (stageOrder.get(b.stage) ?? 0) || a.order - b.order);
 }
 
+/** Name of a match side: its team, or what it waits for ("1. Gruppe A", "Freilos"). */
+const sideLabel = (team, source, bye, byKey, teamNames) =>
+  team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId));
+
 /** The JSON of GET /api/tournaments/:slug/live. `admin` adds the full draw and the team contacts. */
 function snapshot(data, { admin = false } = {}) {
   const { tournament } = data;
@@ -150,7 +154,7 @@ function snapshot(data, { admin = false } = {}) {
   // `manual` after a change by the admin.
   const entry = (team, source, bye) => ({
     team: team ?? null,
-    label: team ? (teamNames.get(team) ?? '') : bye ? 'Freilos' : sourceLabel(source, byKey, (teamId) => teamNames.get(teamId)),
+    label: sideLabel(team, source, bye, byKey, teamNames),
     ...(bye ? { bye: true } : {}),
     ...(manual(source) ? { manual: true } : {}),
   });
@@ -613,6 +617,49 @@ async function reschedule(strapi, tournamentId) {
   }
 }
 
+// Swaps running right now per tournament: the next one waits, so it checks against the times the last one wrote.
+const swaps = new Map();
+
+/** Swaps the times and fields of two scheduled matches (documentIds); conflicts are reported to the admin. */
+function swapMatches(strapi, tournamentId, a, b) {
+  const run = (swaps.get(tournamentId) ?? Promise.resolve()).catch(() => {}).then(() => swapNow(strapi, tournamentId, a, b));
+  const done = run.catch(() => {});
+  swaps.set(tournamentId, done);
+  done.then(() => swaps.get(tournamentId) === done && swaps.delete(tournamentId));
+  return run;
+}
+
+async function swapNow(strapi, tournamentId, a, b) {
+  await strapi.db.transaction(async () => {
+    const data = await loadById(strapi, tournamentId);
+    if (!data) throw new TournamentError('Turnier nicht gefunden.', 404);
+    const matches = withDeps(engineMatches(data), engineGroups(data));
+    const first = matches.find((match) => match.id === a);
+    const second = matches.find((match) => match.id === b);
+    if (!first || !second || first === second) throw new TournamentError('Spiel nicht gefunden.', 400);
+    if (first.status !== 'scheduled' || second.status !== 'scheduled') throw new TournamentError('Nur geplante Spiele lassen sich tauschen.', 400);
+    const teamNames = new Map(data.teams.map((team) => [team.documentId, team.name]));
+    const byKey = new Map(matches.map((match) => [match.key, match]));
+    const side = (match, which) => sideLabel(match[`${which}Team`], match[`${which}Source`], isBye(match, which), byKey, teamNames);
+    const conflict = checkSwap(matches, first.key, second.key, {
+      ...scheduleOptions(data.tournament),
+      matchName: (match) => `${side(match, 'home')} – ${side(match, 'away')}`,
+      teamName: (team) => teamNames.get(team) ?? 'Ein Team',
+    });
+    if (conflict) throw new TournamentError(conflict, 400);
+    // Only while the match is still scheduled: a referee may have started it since. Through the query engine, so
+    // the Document Service middleware doesn't start an advancement (times don't change who plays).
+    for (const [match, other] of [[first, second], [second, first]]) {
+      const { count } = await strapi.db.query(UID.match).updateMany({
+        where: { documentId: match.id, status: 'scheduled' },
+        data: { scheduledAt: other.scheduledAt, field: other.field, updatedAt: new Date() },
+      });
+      if (count !== 1) throw new TournamentError('Ein Spiel wurde inzwischen gestartet.', 409);
+    }
+  });
+  bus.changed(tournamentId);
+}
+
 /** Creates a team for every registration of the linked event (Veranstaltung) that is not in the tournament yet. */
 async function importRegistrations(strapi, tournamentId) {
   const data = await loadById(strapi, tournamentId);
@@ -869,6 +916,7 @@ module.exports = {
   confirmDraw,
   resetDraw,
   reschedule,
+  swapMatches,
   importRegistrations,
   addEvent,
   removeEvent,

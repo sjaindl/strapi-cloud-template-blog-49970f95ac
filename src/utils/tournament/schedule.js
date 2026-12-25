@@ -10,6 +10,8 @@
  * match: { key, homeTeam, awayTeam, deps: [key], duration? } — unknown teams (KO placeholders) never conflict.
  */
 
+const { settledWithoutPlay } = require('./standings');
+
 /** UTC Date of a local date and time in Europe/Vienna ("2027-01-16", "09:30"). */
 function viennaTime(date, time = '09:00') {
   const [hours, minutes] = String(time).split(':').map(Number);
@@ -75,4 +77,50 @@ function schedule(matches, { fields = ['Feld 1'], start, matchMinutes = 10, half
   return result;
 }
 
-module.exports = { schedule, viennaTime };
+/** "09:30" in Europe/Vienna. */
+const viennaClock = (iso) =>
+  new Intl.DateTimeFormat('de-AT', { timeZone: 'Europe/Vienna', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+
+/**
+ * Checks swapping the times and fields of two matches (keys `a` and `b`) and returns why it can't be done, or null.
+ * Only conflicts of the two swapped matches count: a team playing twice at once, a field taken twice, a match
+ * before a match it depends on (`deps`) has ended or after one that depends on it has begun. Finished matches and
+ * those settled without play (Freilos) take no field or team any more. A match lasts its `duration` (else
+ * `matchMinutes`) plus the half-time break and the break after it, rounded up to whole slots like in `schedule()`.
+ * `matchName(match)` and `teamName(team)` name them in the message.
+ */
+function checkSwap(matches, a, b, { matchMinutes = 10, halftimeMinutes = 0, breakMinutes = 2, matchName = (match) => match.key, teamName = (team) => team } = {}) {
+  const first = matches.find((match) => match.key === a);
+  const second = matches.find((match) => match.key === b);
+  if (!first || !second || first === second) return 'Spiel nicht gefunden.';
+  if (!first.scheduledAt || !second.scheduledAt) return 'Nur Spiele mit Uhrzeit lassen sich tauschen.';
+  const swapped = matches.map((match) =>
+    match === first ? { ...match, scheduledAt: second.scheduledAt, field: second.field } : match === second ? { ...match, scheduledAt: first.scheduledAt, field: first.field } : match
+  );
+  const timed = swapped.filter((match) => match.scheduledAt && match.status !== 'finished' && !settledWithoutPlay(match));
+  const step = matchMinutes + halftimeMinutes + breakMinutes;
+  const startOf = (match) => new Date(match.scheduledAt).getTime();
+  const endOf = (match) => startOf(match) + Math.max(1, Math.ceil(((match.duration ?? matchMinutes) + halftimeMinutes + breakMinutes) / step)) * step * 60 * 1000;
+  const overlap = (x, y) => startOf(x) < endOf(y) && startOf(y) < endOf(x);
+  const byKey = new Map(timed.map((match) => [match.key, match]));
+
+  for (const moved of timed.filter((match) => match.key === a || match.key === b)) {
+    for (const other of timed) {
+      if (other.key === moved.key || !overlap(moved, other)) continue;
+      const team = [moved.homeTeam, moved.awayTeam].find((entry) => entry && [other.homeTeam, other.awayTeam].includes(entry));
+      if (team) return `${teamName(team)} spielt um ${viennaClock(other.scheduledAt)} schon (${matchName(other)}).`;
+      // From the later of the two starts on, both want the field.
+      const taken = Math.max(startOf(moved), startOf(other));
+      if (moved.field && moved.field === other.field) return `${moved.field} ist um ${viennaClock(taken)} noch belegt (${matchName(other)}).`;
+    }
+    for (const dep of (moved.deps ?? []).map((key) => byKey.get(key)).filter(Boolean)) {
+      if (startOf(moved) < endOf(dep)) return `${matchName(moved)} kann erst nach ${matchName(dep)} stattfinden.`;
+    }
+    for (const later of timed.filter((match) => (match.deps ?? []).includes(moved.key))) {
+      if (startOf(later) < endOf(moved)) return `${matchName(later)} kann erst nach ${matchName(moved)} stattfinden.`;
+    }
+  }
+  return null;
+}
+
+module.exports = { schedule, checkSwap, viennaTime };
