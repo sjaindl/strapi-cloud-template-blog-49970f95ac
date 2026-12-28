@@ -5,7 +5,7 @@
     "singularName": "player",
     "pluralName": "players",
     "displayName": "Spieler",
-    "description": "Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite \"Ehemalige Spieler\", Torschützen, Voting; \"Dabei bis\" = letztes Jahr im Verein). Geburtstag (nicht öffentlich): Kader- und Aktiv-Spieler erscheinen am Tag im Kalender der Startseite, mit Namen, ohne Jahr."
+    "description": "Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite \"Ehemalige Spieler\", Torschützen, Voting; \"Dabei bis\" = letztes Jahr im Verein). Geburtstag (nicht öffentlich): Spieler mit Geburtstag (jeder Status) erscheinen am Tag im Kalender der Startseite, mit Namen, ohne Jahr."
   },
   "options": {
     "draftAndPublish": false

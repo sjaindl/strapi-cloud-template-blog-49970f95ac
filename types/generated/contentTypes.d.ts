@@ -1552,7 +1552,7 @@ export interface ApiPappFanPappFan extends Struct.CollectionTypeSchema {
 export interface ApiPlayerPlayer extends Struct.CollectionTypeSchema {
   collectionName: 'players';
   info: {
-    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein). Geburtstag (nicht \u00F6ffentlich): Kader- und Aktiv-Spieler erscheinen am Tag im Kalender der Startseite, mit Namen, ohne Jahr.';
+    description: 'Spieler des HV TDP Stainz. Status: Kader (Team-Seite), Aktiv (weitere aktive Mitglieder), Ehemalig (Seite "Ehemalige Spieler", Torsch\u00FCtzen, Voting; "Dabei bis" = letztes Jahr im Verein). Geburtstag (nicht \u00F6ffentlich): Spieler mit Geburtstag (jeder Status) erscheinen am Tag im Kalender der Startseite, mit Namen, ohne Jahr.';
     displayName: 'Spieler';
     pluralName: 'players';
     singularName: 'player';
