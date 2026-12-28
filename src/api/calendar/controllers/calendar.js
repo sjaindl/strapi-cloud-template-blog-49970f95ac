@@ -5,7 +5,7 @@
  *
  * GET /api/calendar collects the club's dates for the calendar on the website's home page: matches, active club
  * events, the Hallenturnier, public tournaments of the Turnierplaner, the hand-maintained `termin` entries and the
- * birthdays of Kader and Aktiv players (src/utils/calendar.js merges them). Switched off in the single type "Kalender" (`active`), the list is empty, which
+ * players' birthdays (src/utils/calendar.js merges them). Switched off in the single type "Kalender" (`active`), the list is empty, which
  * hides the widget; without an entry it is on. Answers are cached for a minute.
  */
 
@@ -44,7 +44,7 @@ async function load() {
       fields: ['title', 'date', 'startTime', 'endDate', 'location', 'description', 'category', 'link'],
     }),
     findAll('api::player.player', {
-      filters: { squad: { $in: ['Kader', 'Aktiv'] }, birthday: { $notNull: true } },
+      filters: { birthday: { $notNull: true } },
       fields: ['firstName', 'lastName', 'birthday'],
     }),
   ]);
